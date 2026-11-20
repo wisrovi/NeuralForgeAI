@@ -195,19 +195,28 @@ async def get_study_details(study_id: str) -> dict[str, Any]:
             response["mlflow_url"] = mlflow_info["url"]
             response["mlflow_experiment_id"] = mlflow_info.get("experiment_id")
             response["mlflow_run_id"] = mlflow_info.get("run_id")
-            res_data = response.setdefault("results_data", {})
-            if isinstance(res_data, dict):
-                res_data["mlflow_url"] = mlflow_info["url"]
-                res_data["mlflow_experiment_id"] = mlflow_info.get("experiment_id")
-                res_data["mlflow_run_id"] = mlflow_info.get("run_id")
+
+            # Only enrich results_data if it has already been established by a finished study
+            if "results_data" in response and isinstance(response["results_data"], dict):
+                response["results_data"]["mlflow_url"] = mlflow_info["url"]
+                response["results_data"]["mlflow_experiment_id"] = mlflow_info.get("experiment_id")
+                response["results_data"]["mlflow_run_id"] = mlflow_info.get("run_id")
+
             if mlflow_info.get("metrics"):
                 response["real_metrics"] = mlflow_info["metrics"]
-                if isinstance(res_data, dict):
-                    res_data["real_metrics"] = mlflow_info["metrics"]
+                if "results_data" in response and isinstance(response["results_data"], dict):
+                    response["results_data"]["real_metrics"] = mlflow_info["metrics"]
                     for k, v in mlflow_info["metrics"].items():
-                        res_data[k] = v
+                        response["results_data"][k] = v
 
-    if str(res.state) == "SUCCESS" or response.get("state") == "COMPLETED" or response.get("results_data"):
+    # Extract dynamic current_epoch if metrics are available
+    if "real_metrics" in response:
+        metrics = response["real_metrics"]
+        if any(k in metrics for k in ("metrics/mAP50(B)", "metrics/mAP50B", "val/box_loss")):
+            response["current_epoch"] = response.get("current_epoch", 1)
+
+    is_finished = (str(res.state) in ("SUCCESS", "COMPLETED") or response.get("state") == "COMPLETED" or res.ready())
+    if is_finished and response.get("results_data"):
         response.pop("error_data", None)
     return response
 
