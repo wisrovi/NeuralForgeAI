@@ -66,7 +66,12 @@ docker network create control_network
 
 ## 📜 Changelog & Version History
 
-### Version 2.2.3 (Current Release) - 2026-11-11
+### Version 2.2.4 (Current Release) - 2026-11-20
+*   **Premature Completion UI Bug Fix:** Fixed a critical issue in `LaunchTrainingView.tsx` and `study_router.py` where active studies in `STARTED`, `PENDING`, or `RUNNING` states were falsely diagnosed as completed with 0% global quality and missing metrics due to premature initialization of `results_data`.
+*   **Live Multi-Epoch Telemetry Synchronization:** Ensured `LiveTrainingTelemetry` remains mounted and dynamically updates epoch progression, loss curves (box/class losses), and deep links to active MLflow runs throughout the entire training lifecycle.
+*   **Pre-Flight Samba CIFS Network Storage Optimization Notice:** Added automated detection in `DatasetPreflightHealth` and `YamlFileInspector` when datasets reside on network Samba CIFS mounts with `cache: false`. Warns users with clear, actionable recommendations to enable `cache: ram` or `cache: disk` to accelerate epoch data streaming up to 8x.
+
+### Version 2.2.3 - 2026-11-11
 *   **Visual XAI Studio React Rules of Hooks Fix:** Reorganized hook definitions in `VisualXaiStudio.tsx` to ensure all `useCallback` drag and touch handlers are registered before conditional sample renders, eliminating the `Minified React error #310` runtime crash when viewing study heatmaps.
 *   **Dynamic MLflow Artifact Heatmap Discovery:** Added an automated discovery fallback in `VisualXaiStudio` that queries the MLflow artifacts listing API (`/api/2.0/mlflow/artifacts/list?path=extras/model_focus`) whenever `xai_manifest.json` is missing or empty, ensuring heatmaps and visual attention maps are always rendered without exception for every training run.
 
