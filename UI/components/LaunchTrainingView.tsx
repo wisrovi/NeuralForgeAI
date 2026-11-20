@@ -882,6 +882,7 @@ sweeper:
                         modelName={parsedYaml.model || 'yolo11n.pt'}
                         batchSize={parsedYaml.batch || 16}
                         epochs={parsedYaml.epochs || 5}
+                        cache={parsedYaml.cache}
                         onValidationChange={(isValid) => setIsDatasetPhysicallyValid(isValid)}
                         onApplySuggestion={handleApplyDatasetSuggestion}
                       />
@@ -1075,8 +1076,8 @@ sweeper:
         )}
 
         {studyStatus === 'success' && studyDetail && (() => {
-          const isStudyCompleted = studyDetail.state === 'COMPLETED' || studyDetail.ready === true || !!studyDetail.results_data || (!!studyDetail.result && studyDetail.result.status === 'COMPLETED');
-          const isFailed = studyDetail.state === 'FAILED' || studyDetail.state === 'FAILURE' || !!studyDetail.error_data;
+          const isStudyCompleted = (studyDetail.state === 'COMPLETED' || studyDetail.state === 'SUCCESS' || studyDetail.ready === true || (studyDetail.result && studyDetail.result.status === 'COMPLETED') || (studyDetail.results_data && (studyDetail.results_data.status === 'completed' || studyDetail.results_data.accuracy !== undefined))) && studyDetail.state !== 'STARTED' && studyDetail.state !== 'PENDING' && studyDetail.state !== 'RUNNING';
+          const isFailed = (studyDetail.state === 'FAILED' || studyDetail.state === 'FAILURE' || (!!studyDetail.error_data && studyDetail.state !== 'STARTED' && studyDetail.state !== 'RUNNING')) && !isStudyCompleted;
 
           return (
             <div className="animate-fade-in space-y-6">
@@ -1094,7 +1095,7 @@ sweeper:
                 studyId={studyDetail.study_id}
                 studyName={studyDetail.study_name || studyDetail.config?.sweeper?.study_name}
                 activeWorker={studyDetail.active_worker || '192.168.1.68'}
-                currentEpoch={isStudyCompleted ? (studyDetail.config?.train?.epochs || 5) : (studyDetail.current_epoch || 0)}
+                currentEpoch={isStudyCompleted ? (studyDetail.config?.train?.epochs || 5) : (studyDetail.current_epoch ?? (studyDetail.real_metrics && (studyDetail.real_metrics['metrics/mAP50B'] !== undefined || studyDetail.real_metrics['metrics/mAP50(B)'] !== undefined) ? 1 : 0))}
                 totalEpochs={studyDetail.config?.train?.epochs || 5}
                 etaSeconds={isStudyCompleted ? 0 : (studyDetail.eta || 60)}
                 isCompleted={isStudyCompleted}
