@@ -29,6 +29,7 @@ export interface YamlParsedData {
   taskType?: string;
   optimizer?: string;
   lr0?: number;
+  cache?: string | boolean;
 }
 
 export interface YamlValidationResult {
@@ -109,6 +110,9 @@ export const inspectYamlContent = (content: string): YamlValidationResult => {
       } else if (/^lr0\s*:/i.test(trimmed)) {
         const val = parseFloat(trimmed.replace(/^lr0\s*:\s*/i, '').trim());
         if (!isNaN(val)) result.parsed.lr0 = val;
+      } else if (/^cache\s*:/i.test(trimmed)) {
+        const valStr = trimmed.replace(/^cache\s*:\s*/i, '').replace(/["']/g, '').trim().toLowerCase();
+        result.parsed.cache = valStr === 'true' ? true : (valStr === 'false' ? false : valStr);
       }
     }
 
@@ -135,6 +139,10 @@ export const inspectYamlContent = (content: string): YamlValidationResult => {
   // Validations & Warnings
   if (result.parsed.dataPath && !result.parsed.dataPath.startsWith('/datasets/')) {
     result.warnings.push(`La ruta del dataset ('${result.parsed.dataPath}') no comienza por '/datasets/'. Asegúrate de que corresponda al montaje Samba/CIFS compartido.`);
+  }
+
+  if (result.parsed.dataPath && result.parsed.dataPath.startsWith('/datasets/') && (result.parsed.cache === false || result.parsed.cache === 'false')) {
+    result.warnings.push("Rendimiento: El dataset reside en almacenamiento Samba/CIFS compartido con 'cache: false'. Las imágenes se re-descargarán por red en cada época (~10 min/época). Se recomienda configurar 'cache: ram' o 'cache: disk' en train para acelerar el entrenamiento hasta 8x.");
   }
 
   if (!result.parsed.model) {
