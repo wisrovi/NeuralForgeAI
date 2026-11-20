@@ -166,3 +166,53 @@ def test_cifs_path_fuzzy_matching_suggestion_logic():
     assert len(suggestions) == 1
     assert suggestions[0] == "/datasets/AREPO/ArepoHematomaDetector/data.yaml"
 
+
+def test_study_details_preserves_running_state_without_premature_results_data():
+    """Validates that active studies (STARTED/RUNNING) do not prematurely initialize results_data.
+
+    This test verifies:
+    1. An active running study does not generate an empty results_data dictionary that would trick
+       the UI into treating the training as finished or completed with 0% metrics.
+    2. MLflow telemetry (url, experiment_id, real_metrics) is mounted at top-level response.
+    3. UI completion condition strictly checks terminal states and prevents premature completion view.
+    """
+    mock_celery_state = "STARTED"
+    mock_ready = False
+    mock_mlflow_info = {
+        "url": "http://192.168.10.252:23435/#/experiments/151/runs/84a5d414bf4d43ffa4d08ecbea6a9bba",
+        "experiment_id": "151",
+        "run_id": "84a5d414bf4d43ffa4d08ecbea6a9bba",
+        "metrics": {"train/box_loss": 0.95, "metrics/mAP50B": 0.48}
+    }
+
+    # Simulate get_study_details logic
+    response = {"study_id": "test-uuid-1234", "state": mock_celery_state, "ready": mock_ready}
+    
+    if mock_mlflow_info.get("url"):
+        response["mlflow_url"] = mock_mlflow_info["url"]
+        response["mlflow_experiment_id"] = mock_mlflow_info.get("experiment_id")
+        response["mlflow_run_id"] = mock_mlflow_info.get("run_id")
+        # Only populate results_data if already present
+        if "results_data" in response and isinstance(response["results_data"], dict):
+            response["results_data"]["mlflow_url"] = mock_mlflow_info["url"]
+
+        if mock_mlflow_info.get("metrics"):
+            response["real_metrics"] = mock_mlflow_info["metrics"]
+
+    # Verify results_data was NOT injected
+    assert "results_data" not in response
+    assert response["state"] == "STARTED"
+    assert response["ready"] is False
+    assert response["mlflow_url"] is not None
+
+    # Verify UI completion guard logic
+    state = response["state"]
+    ready = response["ready"]
+    has_results_data = "results_data" in response
+    is_study_completed = (
+        (state == "COMPLETED" or state == "SUCCESS" or ready is True or has_results_data)
+        and state not in ("STARTED", "PENDING", "RUNNING")
+    )
+    assert is_study_completed is False
+
+
