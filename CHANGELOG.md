@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.2.4] - 2026-11-20
+### Fixed
+- **Premature Completion UI Bug:** Corrected condition guard in `LaunchTrainingView.tsx` and response building in `study_router.py` to prevent active studies (`STARTED`, `PENDING`, `RUNNING`) from prematurely rendering completion views with 0% global metrics.
+- **Dynamic Live Telemetry:** Guaranteed that `LiveTrainingTelemetry` remains mounted during model training, displaying real-time loss convergence curves (`box_loss`, `cls_loss`) and authentic metrics synchronized from MLflow runs.
+
+### Added
+- **Pre-Flight Network CIFS Storage Cache Advisory:** Added automated checks in `DatasetPreflightHealth` and `YamlFileInspector` advising users when CIFS dataset paths are used with `cache: false`, recommending `cache: ram` or `cache: disk` to boost epoch throughput up to 8x.
+
 ## [1.5.0] - 2026-11-09
 ### Added
 - **Live Training Telemetry & Loss Curves (`LiveTrainingTelemetry.tsx`):** Real-time epoch tracking with native SVG loss sparklines (`box_loss`, `cls_loss`) and convergence accuracy metrics (`mAP50`), plus active worker GPU temperature and dynamic ETA predictor.
