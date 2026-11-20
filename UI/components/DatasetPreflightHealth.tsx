@@ -17,6 +17,7 @@ interface DatasetPreflightHealthProps {
   modelName?: string;
   batchSize?: number;
   epochs?: number;
+  cache?: boolean | string;
   onValidationChange?: (isValid: boolean) => void;
   onApplySuggestion?: (suggestedPath: string) => void;
 }
@@ -34,6 +35,7 @@ export const DatasetPreflightHealth: React.FC<DatasetPreflightHealthProps> = ({
   modelName = 'yolo11n.pt',
   batchSize = 16,
   epochs = 5,
+  cache,
   onValidationChange,
   onApplySuggestion
 }) => {
@@ -212,6 +214,14 @@ export const DatasetPreflightHealth: React.FC<DatasetPreflightHealthProps> = ({
       message: 'Ruta física y descriptor confirmados.',
       suggestion: `Descriptor: ${cleanPath.split('/').pop()} localizado y accesible para los workers GPU.`
     });
+
+    if (isCifsMounted && (cache === false || cache === 'false')) {
+      issues.push({
+        type: 'warning',
+        message: 'Dataset montado por red Samba CIFS con cache: false.',
+        suggestion: 'Las imágenes se descargarán por la red en cada época (~10 minutos por época). Activa `cache: ram` o `cache: disk` en el bloque train para acelerar el entrenamiento hasta 8x.'
+      });
+    }
   }
 
   return (
