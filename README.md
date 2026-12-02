@@ -17,11 +17,11 @@ This repository contains the web user interface dashboard (WDarwin Ops) and the 
 
 ---
 
-## 🛠️ Technology Stack & Key Libraries
+## 🛠️ Key Technologies and Libraries
 *   **Frontend UI:** React 19, TypeScript, Vite, Tailwind CSS, Lucide Icons.
-*   **API Gateway:** Python 3.10+, FastAPI, Uvicorn, PyYAML, Pydantic, wpipe (DAG orchestration & state steps), `smbprotocol` (Samba CIFS cluster storage verification).
-*   **Distributed Messaging & State:** Celery, Redis (study metadata persistence with dynamic `2.0x` TTL scaling based on optional `train.time`).
-*   **Testing & Quality Assurance:** Pytest, `pytest-cov`, Docker isolated test runner.
+*   **API Gateway:** Python 3.10+, FastAPI, Uvicorn, PyYAML, Pydantic, wpipe (DAG orchestration & state steps), `smbprotocol` (Samba CIFS cluster storage verification with automatic session reconnection).
+*   **Distributed Messaging & State:** Celery (7-day result expiry & broker visibility timeout), Redis (study metadata persistence, 7-day cancellation flags, and non-blocking telemetry lookups).
+*   **Testing & Quality Assurance:** Pytest, `pytest-cov`, HTTPX, Docker isolated test runner (`./run_tests.sh` & `./coverage.sh`).
 
 ---
 
@@ -66,7 +66,13 @@ docker network create control_network
 
 ## 📜 Changelog & Version History
 
-### Version 2.2.4 (Current Release) - 2026-11-20
+### Version 2.2.5 (Current Release, API v1.6.1 / UI v2.3.2) - 2026-12-01
+*   **Thread-Pool Manager Safe Task & Study Cancellation:** Fixed `NotImplementedError: TaskPool does not implement kill_job` on `-P threads` `neuralforge-manager` workers by sending `revoke(..., terminate=False)` globally and targeting `revoke(..., terminate=True, signal="SIGKILL")` exclusively to non-manager GPU invoker destinations. Extended Redis study cancellation TTLs (`study:<id>:cancel`, `wyolo:study:<id>:cancel`, `study:<id>:cancelled`) to 7 days (`604800s`) and added automatic active GPU trial cancellation (`task:<trial_id>:cancel`).
+*   **Public vs Private Queue Routing Isolation:** Fixed `normalize_fitness_and_routing` in `api/utils/preflight.py` so explicit `mode="public"` strips leftover `debug` and `target_worker_queue` keys from uploaded YAML configs instead of hijacking public jobs onto private worker queues.
+*   **Multi-Trial Lifecycle State & Non-Blocking Async Telemetry:** Prevented intermediate per-trial `wyolo:results:*` entries from prematurely marking multi-trial studies as `COMPLETED` while `manage_study` remains `STARTED`/`RUNNING`/`RETRY`. Offloaded synchronous Redis/MLflow/Celery queries in `study_router.py` via `asyncio.to_thread(...)` so the FastAPI event loop never blocks.
+*   **SMB Auto-Reconnection, Celery 7-Day Visibility & Endpoint Ports:** Added automatic SMB session reset and single retry in `cifs_validator.py` on NAS restarts; updated `api/celery_config.py` to honor `REDIS_URL` and set 7-day `result_expires` + `broker_transport_options.visibility_timeout` (`604800s`); derived fallback MLflow URI dynamically from `CONTROL_HOST`; corrected `MINIO_URL` (`23439`) in `deploy/k8s/01-configmap.yaml` and default `REDIS_TRACKING_URL` (`23438`) in `UI/constants.tsx`.
+
+### Version 2.2.4 - 2026-11-20
 *   **Premature Completion UI Bug Fix:** Fixed a critical issue in `LaunchTrainingView.tsx` and `study_router.py` where active studies in `STARTED`, `PENDING`, or `RUNNING` states were falsely diagnosed as completed with 0% global quality and missing metrics due to premature initialization of `results_data`.
 *   **Live Multi-Epoch Telemetry Synchronization:** Ensured `LiveTrainingTelemetry` remains mounted and dynamically updates epoch progression, loss curves (box/class losses), and deep links to active MLflow runs throughout the entire training lifecycle.
 *   **Pre-Flight Samba CIFS Network Storage Optimization Notice:** Added automated detection in `DatasetPreflightHealth` and `YamlFileInspector` when datasets reside on network Samba CIFS mounts with `cache: false`. Warns users with clear, actionable recommendations to enable `cache: ram` or `cache: disk` to accelerate epoch data streaming up to 8x.
@@ -114,6 +120,11 @@ If you use this project in academic research, you are required to cite this repo
 
 
 ## Changelog
+- **v1.6.1**:
+  - **Safe Celery Revocation & 7-Day Study Cancellation:** Prevented `TaskPool.kill_job` crashes on thread-pool managers, added 7-day Redis study cancellation persistence, and added active GPU trial revocation.
+  - **Public Queue Routing Guard:** Stripped residual `debug` and `target_worker_queue` fields when `mode="public"` is requested.
+  - **Multi-Trial Completion & Event-Loop Isolation:** Preserved `STARTED` / `ready=False` across intermediate trials and offloaded blocking I/O via `asyncio.to_thread`.
+  - **SMB Resilience & 7-Day Celery Visibility:** Added automatic SMB reconnection on session drop and configured 7-day Celery `result_expires` and `visibility_timeout`.
 - **v1.6.0**:
   - **Physical Dataset Storage Pre-Flight Validation:** Added real-time CIFS Samba storage verification endpoint (`/api/v1/datasets/validate`) and integrated it into the API Gateway (`validate_training_config_preflight`) to reject invalid dataset paths with `HTTP 422 Unprocessable Entity` before queuing.
   - **Reactive UI Validation & Smart Auto-Suggestions:** Updated `DatasetPreflightHealth` to query storage asynchronously in real-time, block the "Launch Training Job" button when datasets are missing, and provide one-click fuzzy path auto-corrections (`Wand2` suggestion button).
@@ -140,12 +151,12 @@ If you use this project in academic research, you are required to cite this repo
 
 ---
 
-## 👤 Autor & Afiliación Oficial
+## 👤 Author & Official Affiliation
 
 * **William Steve Rodriguez Villamizar (Wisrovi)**
-* **Cargo:** Principal AI Engineer & Applied AI Solutions Architect | Scientific Researcher
+* **Role:** Principal AI Engineer & Applied AI Solutions Architect | Scientific Researcher
 * 📧 **Email:** [wisrovi.rodriguez@gmail.com](mailto:wisrovi.rodriguez@gmail.com)
-* 🌐 **Portal Oficial:** [wisrovi.dev](https://wisrovi.dev)
+* 🌐 **Official Portal:** [wisrovi.dev](https://wisrovi.dev)
 * 💼 **LinkedIn:** [wisrovi-rodriguez](https://www.linkedin.com/in/wisrovi-rodriguez/)
 * 🆔 **ORCID:** [0009-0005-0710-1861](https://orcid.org/0009-0005-0710-1861)
 * 📦 **PyPI:** [pypi.org/user/wisrovi/](https://pypi.org/user/wisrovi/)
