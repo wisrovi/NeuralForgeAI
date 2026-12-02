@@ -137,6 +137,15 @@ def normalize_fitness_and_routing(
     if not cur_fit or (cur_fit == "metrics/accuracy_top1" and str(style).lower() != "classify"):
         sweeper_cfg["fitness"] = fitness_map.get(str(style).lower(), "metrics/mAP50-95(B)")
 
+    normalized_mode = str(mode or "").strip().lower()
+    if normalized_mode == "public":
+        config_data.pop("debug", None)
+        config_data.pop("target_worker_queue", None)
+        sweeper_cfg.pop("debug", None)
+        sweeper_cfg.pop("target_worker_queue", None)
+        sweeper_cfg["priority"] = priority
+        return f"public:{priority}"
+
     target_node = (
         worker_name
         or sweeper_cfg.get("debug")
@@ -145,7 +154,7 @@ def normalize_fitness_and_routing(
         or config_data.get("target_worker_queue")
     )
 
-    if mode == "private" or (target_node and mode != "public"):
+    if normalized_mode == "private" or target_node:
         if not target_node:
             raise HTTPException(status_code=400, detail="Worker name is required for private mode")
         sweeper_cfg["debug"] = str(target_node)
@@ -153,11 +162,5 @@ def normalize_fitness_and_routing(
         sweeper_cfg["target_worker_queue"] = str(target_node)
         return f"private:{target_node}"
 
-    if target_node:
-        sweeper_cfg["debug"] = str(target_node)
-        config_data["debug"] = str(target_node)
-        sweeper_cfg["target_worker_queue"] = str(target_node)
-        return f"private:{target_node}"
-
-    sweeper_cfg.setdefault("priority", priority)
+    sweeper_cfg["priority"] = priority
     return f"public:{priority}"
