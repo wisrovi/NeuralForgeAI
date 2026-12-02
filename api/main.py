@@ -12,7 +12,7 @@ from routers.dataset_router import router as dataset_router
 from routers.study_router import router as study_router
 from utils.preflight import validate_training_config_preflight
 
-VERSION: str = "v1.6.0"
+VERSION: str = "v1.6.1"
 
 app: FastAPI = FastAPI(title="ML CLUSTER API v5 - Strict Priority & Private Mode")
 
