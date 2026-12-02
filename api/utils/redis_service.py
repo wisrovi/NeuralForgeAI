@@ -1,12 +1,16 @@
-"""Redis service and cache helper module."""
+"""Redis service and cache helper module backed by corporate wredis."""
 
 import json
 from typing import Any, Optional
-import redis
+from urllib.parse import urlparse
+from wredis.hash import RedisHashManager
+
+STUDY_CANCEL_TTL_SECONDS: int = 86400 * 7  # 7 days
+TRIAL_CANCEL_TTL_SECONDS: int = 86400  # 24 hours
 
 
 class RedisService:
-    """Helper service managing Redis connections and state persistence."""
+    """Helper service managing Redis connections and state persistence via wredis."""
 
     def __init__(self, broker_url: str) -> None:
         """Initializes RedisService with target broker URL.
@@ -16,13 +20,24 @@ class RedisService:
         """
         self.broker_url = broker_url
 
-    def get_client(self) -> redis.Redis:
-        """Creates or returns a Redis client instance.
+    def get_client(self) -> Any:
+        """Creates a wredis-backed Redis client instance with bounded socket timeouts.
 
         Returns:
-            redis.Redis: Active Redis client.
+            Any: Active underlying client managed by wredis RedisHashManager.
         """
-        return redis.from_url(self.broker_url)
+        parsed = urlparse(self.broker_url)
+        host = parsed.hostname or "localhost"
+        port = parsed.port or 6379
+        db_str = (parsed.path or "/0").lstrip("/")
+        db = int(db_str) if db_str.isdigit() else 0
+        hm = RedisHashManager(host=host, port=port, db=db, verbose=False)
+        conn_kwargs = hm.redis_client.connection_pool.connection_kwargs
+        conn_kwargs["socket_connect_timeout"] = 2.0
+        conn_kwargs["socket_timeout"] = 2.0
+        if parsed.password:
+            conn_kwargs["password"] = parsed.password
+        return hm.redis_client
 
     def persist_study_metadata(
         self, study_id: str, config_data: dict[str, Any], eta_datetime: Optional[Any], user_time_hours: Optional[float]
@@ -46,17 +61,61 @@ class RedisService:
         except Exception:
             pass
 
-    def request_study_cancel(self, study_id: str) -> None:
-        """Sets cancellation flag for a study.
+    def cancel_study(self, study_id: str) -> Optional[str]:
+        """Persists 7-day cancellation flags for a study and any active GPU trial.
+
+        Sets study:<id>:cancel, wyolo:study:<id>:cancel, and study:<id>:cancelled with
+        a 7-day TTL so delayed start_at or queued studies remain cancelled. Also inspects
+        study:<id>:active_trial to flag task:<trial_task_id>:cancel (24h TTL).
 
         Args:
             study_id: Target study UUID string.
+
+        Returns:
+            Optional[str]: Active trial task UUID if one was recorded, otherwise None.
         """
         client = self.get_client()
-        client.set(f"study:{study_id}:cancel", "1", ex=3600)
+        client.set(f"study:{study_id}:cancel", "1", ex=STUDY_CANCEL_TTL_SECONDS)
+        client.set(f"wyolo:study:{study_id}:cancel", "1", ex=STUDY_CANCEL_TTL_SECONDS)
+        client.set(f"study:{study_id}:cancelled", "1", ex=STUDY_CANCEL_TTL_SECONDS)
+
+        trial_task_id: Optional[str] = None
+        active_trial_raw = client.get(f"study:{study_id}:active_trial")
+        if active_trial_raw:
+            try:
+                active_trial = json.loads(active_trial_raw)
+                if isinstance(active_trial, dict):
+                    raw_tid = (
+                        active_trial.get("trial_id")
+                        or active_trial.get("task_id")
+                        or active_trial.get("id")
+                    )
+                    if raw_tid:
+                        trial_task_id = str(raw_tid)
+                        client.set(f"task:{trial_task_id}:cancel", "1", ex=TRIAL_CANCEL_TTL_SECONDS)
+                        client.set(f"wyolo:task:{trial_task_id}:cancel", "1", ex=TRIAL_CANCEL_TTL_SECONDS)
+            except Exception:
+                pass
+        return trial_task_id
+
+    def request_study_cancel(self, study_id: str) -> Optional[str]:
+        """Backward-compatible alias delegating to cancel_study.
+
+        Args:
+            study_id: Target study UUID string.
+
+        Returns:
+            Optional[str]: Active trial task UUID if present.
+        """
+        return self.cancel_study(study_id)
 
     def get_study_metadata(self, study_id: str) -> dict[str, Any]:
-        """Gathers study information from Redis.
+        """Gathers study telemetry and intermediate/final artifacts from Redis.
+
+        Note: wyolo:results:*:<study_id>:* keys are written after each individual trial.
+        Therefore, this method captures results_data without prematurely forcing
+        state='COMPLETED' or ready=True; terminal state resolution belongs to the router
+        after reconciling Celery manage_study state and active_trial status.
 
         Args:
             study_id: UUID of the target study.
@@ -67,23 +126,25 @@ class RedisService:
         meta: dict[str, Any] = {}
         try:
             client = self.get_client()
-            for key in client.scan_iter(match=f"wyolo:request:*:{study_id}:*"):
+            for key in client.scan_iter(match=f"wyolo:request:*:{study_id}:*", count=200):
                 raw = client.hget(key, "config")
                 if raw:
                     meta["config"] = json.loads(raw)
-            for key in client.scan_iter(match=f"wyolo:results:*:{study_id}:*"):
+            for key in client.scan_iter(match=f"wyolo:results:*:{study_id}:*", count=200):
                 raw = client.hget(key, "results")
                 if raw:
                     meta["results_data"] = json.loads(raw)
-                    meta["state"] = "COMPLETED"
-                    meta["ready"] = True
-            for key in client.scan_iter(match=f"wyolo:errors:*:{study_id}:*"):
+            for key in client.scan_iter(match=f"wyolo:errors:*:{study_id}:*", count=200):
                 raw = client.hget(key, "error")
                 if raw:
                     meta["error_data"] = json.loads(raw)
 
-            if meta.get("results_data") or meta.get("state") == "COMPLETED":
-                meta.pop("error_data", None)
+            if (
+                client.get(f"study:{study_id}:cancel")
+                or client.get(f"wyolo:study:{study_id}:cancel")
+                or client.get(f"study:{study_id}:cancelled")
+            ):
+                meta["cancelled"] = True
 
             config_raw = client.get(f"study:{study_id}:config")
             if config_raw:
@@ -104,11 +165,17 @@ class RedisService:
             else:
                 recorded_invoker = client.get(f"study:{study_id}:invoker")
                 if recorded_invoker:
-                    meta["active_worker"] = recorded_invoker.decode()
+                    meta["active_worker"] = (
+                        recorded_invoker.decode()
+                        if isinstance(recorded_invoker, bytes)
+                        else str(recorded_invoker)
+                    )
 
             all_invokers_set = client.smembers(f"study:{study_id}:all_invokers")
             if all_invokers_set:
-                meta["all_invokers"] = [v.decode() for v in all_invokers_set]
+                meta["all_invokers"] = [
+                    v.decode() if isinstance(v, bytes) else str(v) for v in all_invokers_set
+                ]
         except Exception:
             pass
 
