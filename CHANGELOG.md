@@ -3,6 +3,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.2.5] - 2026-12-01
+### Fixed
+- **Thread-Pool Manager Cancellation Crash (`api/utils/celery_service.py`, `api/routers/study_router.py`, `api/utils/redis_service.py`):** Prevented `NotImplementedError: TaskPool does not implement kill_job` on `-P threads` `neuralforge-manager` workers by dispatching `revoke(task_id, terminate=False)` globally and restricting `revoke(task_id, terminate=True, signal="SIGKILL", destination=...)` strictly to non-manager GPU invoker destinations. Extended Redis study cancellation keys (`study:<id>:cancel`, `wyolo:study:<id>:cancel`, `study:<id>:cancelled`) to a 7-day TTL (`604800s`) and automatically cancelled active GPU trial tasks (`task:<trial_id>:cancel`).
+- **Public vs Private Routing Override (`api/utils/preflight.py`):** Stripped residual `debug` and `target_worker_queue` keys from `config_data` and `sweeper` whenever `mode == "public"` is explicitly selected, ensuring public jobs always route to `public:<priority>`.
+- **Multi-Trial Premature Completion & Event Loop Blocking (`api/utils/redis_service.py`, `api/routers/study_router.py`, `UI/components/PipelineProgressViewer.tsx`):** Prevented intermediate per-trial `wyolo:results:*` entries from marking multi-trial studies as `COMPLETED` (`ready=True`) while `manage_study` remains `STARTED`/`RUNNING`/`RETRY`. Wrapped blocking Celery, Redis, and MLflow HTTP calls in `asyncio.to_thread(...)` and derived fallback MLflow URLs dynamically from `CONTROL_HOST`.
+- **SMB Reconnection, Celery Visibility Timeout & Service Ports (`api/utils/cifs_validator.py`, `api/celery_config.py`, `deploy/k8s/01-configmap.yaml`, `UI/constants.tsx`):** Added automatic `_session_initialized` reset and single-retry SMB reconnection on NAS restart/connection errors; honored `REDIS_URL` and configured 7-day `result_expires` (`604800s`) and `broker_transport_options.visibility_timeout` (`604800s`); corrected `MINIO_URL` port to `23439` in `01-configmap.yaml` and default `REDIS_TRACKING_URL` port to `23438` in `UI/constants.tsx`.
+
+### Added
+- **Comprehensive Docker Unit Test Suite (`tests/test_audited_fixes.py`):** Added unit tests covering public-mode key stripping, safe manager-excluded Celery revocation, 7-day study + active-trial cancellation, multi-trial intermediate state preservation, SMB session auto-recovery, and Celery 7-day broker settings.
+
 ## [2.2.4] - 2026-11-20
 ### Fixed
 - **Premature Completion UI Bug:** Corrected condition guard in `LaunchTrainingView.tsx` and response building in `study_router.py` to prevent active studies (`STARTED`, `PENDING`, `RUNNING`) from prematurely rendering completion views with 0% global metrics.
