@@ -37,8 +37,9 @@ from main import app
 client = TestClient(app)
 
 
+@patch("utils.preflight.validate_dataset_cifs", return_value={"valid": True, "suggestions": []})
 @patch("redis.from_url")
-def test_train_endpoint_minimal_yaml(mock_redis_from_url):
+def test_train_endpoint_minimal_yaml(mock_redis_from_url, _mock_cifs):
     """Validates that a minimal user YAML without sweeper or model is accepted.
 
     This test uploads a 4-line YAML with only 'train.data' and 'train.epochs'.
@@ -64,8 +65,9 @@ def test_train_endpoint_minimal_yaml(mock_redis_from_url):
     assert res_data["routing"] == "public:high"
 
 
+@patch("utils.preflight.validate_dataset_cifs", return_value={"valid": True, "suggestions": []})
 @patch("redis.from_url")
-def test_train_endpoint_style_yaml(mock_redis_from_url):
+def test_train_endpoint_style_yaml(mock_redis_from_url, _mock_cifs):
     """Validates that a YAML with style: 'segment' is accepted and dispatched.
 
     This test checks that passing vision style in the YAML does not trigger
