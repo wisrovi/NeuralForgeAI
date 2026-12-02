@@ -38,9 +38,10 @@ print(response.json())
 ## Key Technologies and Libraries
 - **Language & Runtime:** Python 3.10
 - **Workflow & Orchestration Engine:** wpipe (DAG execution & state pipeline)
+- **Corporate Persistence & Cache:** wredis (`RedisHashManager` state & cancellation persistence)
 - **Web Framework:** FastAPI, Starlette, Uvicorn
 - **Distributed Queues:** Celery (Redis broker)
-- **Data Validation & Serializers:** PyYAML, Pydantic, psutil
+- **Data Validation & Serializers:** PyYAML, Pydantic, psutil, smbprotocol
 - **Testing & Quality:** Pytest, Pytest-cov, HTTPX
 
 ## WPipe Architecture
@@ -63,6 +64,8 @@ To calculate code coverage using `pytest-cov` inside Docker:
 ```
 
 ## Changelog
+- **v1.6.1**: Fixed thread-pool manager `TaskPool.kill_job` crash on revocation, extended Redis study cancellation TTL to 7 days with active GPU trial cancellation, stripped leftover `debug`/`target_worker_queue` keys in `public` mode, prevented premature `COMPLETED` status on multi-trial studies, offloaded blocking router I/O via `asyncio.to_thread`, added automatic SMB session reconnection in `cifs_validator.py`, and configured 7-day Celery `result_expires` and `visibility_timeout` (`604800s`).
+- **v1.6.0**: Added CIFS Samba physical dataset storage pre-flight validation (`/api/v1/datasets/validate`) with fuzzy path auto-suggestions.
 - **v1.4.2**: Added server-side Fail-Fast Pre-Flight validation in `POST /train` to reject invalid datasets, placeholders, and bad extensions before enqueuing to Celery.
 - **v1.4.1**: Implemented `startPolling` status streaming for UI client.
 - **v1.2.2**: Added support for simplified, minimal YAML training configurations with automatic sweeper block initialization and vision task style routing.
