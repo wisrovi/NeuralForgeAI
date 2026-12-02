@@ -24,7 +24,7 @@ export const APP_NAME = "WDarwin Ops";
 // Helper for safe environment variable access
 const getEnv = (key: string, fallback: string) => {
   try {
-    // Verificación defensiva para evitar el error "Cannot read properties of undefined"
+    // Defensive check to avoid "Cannot read properties of undefined" runtime errors
     // @ts-ignore
     if (typeof import.meta !== 'undefined' && import.meta.env) {
       // @ts-ignore
@@ -148,7 +148,7 @@ export const DEFAULT_PROJECTS: ProjectDefinition[] = [
 ];
 
 const MLFLOW_TRACKING_URI = getEnv('VITE_MLFLOW_TRACKING_URI', `http://${CONTROL_HOST}:23435`);
-const REDIS_TRACKING_URL = getEnv('VITE_REDIS_TRACKING_URL', `http://${CONTROL_HOST}:23439`);
+const REDIS_TRACKING_URL = getEnv('VITE_REDIS_TRACKING_URL', `http://${CONTROL_HOST}:23438`);
 const FILEBROWSER_URL = getEnv('VITE_FILEBROWSER_URL', `http://${CONTROL_HOST}:23443`);
 
 export const DEFAULT_MICROSERVICES: Microservice[] = [
