@@ -32,13 +32,74 @@ class CeleryService:
 
         return self.app.send_task("tasks.manage_study", **send_kwargs)
 
-    def revoke_task(self, task_id: str) -> None:
-        """Revokes and terminates a Celery task immediately.
+    @staticmethod
+    def _is_manager_worker(worker_name: str, queues: Optional[list[str]] = None) -> bool:
+        """Determines whether a Celery worker belongs to the thread-pool manager tier.
+
+        Args:
+            worker_name: Celery worker node identifier (e.g. 'celery@neuralforge-manager-xyz').
+            queues: Optional list of queue names consumed by the worker.
+
+        Returns:
+            bool: True if the worker is a manager node where terminate=True is unsupported.
+        """
+        if "NAS_Train_service" in worker_name or "neuralforge-manager" in worker_name:
+            return True
+        if queues and "managers" in queues:
+            return True
+        return False
+
+    def get_invoker_destinations(self) -> list[str]:
+        """Identifies non-manager Celery invoker worker destinations safe for SIGKILL.
+
+        Excludes NAS_Train_service, neuralforge-manager pods, and any worker consuming
+        the 'managers' queue, which runs with '-P threads' and raises NotImplementedError
+        if TaskPool.kill_job is invoked via terminate=True.
+
+        Returns:
+            list[str]: Non-manager invoker worker names.
+        """
+        destinations: list[str] = []
+        queues_by_worker = self.inspect_active_queues()
+        for worker_name, queues in queues_by_worker.items():
+            if not self._is_manager_worker(worker_name, queues):
+                destinations.append(worker_name)
+
+        if not destinations:
+            for task_info in self.inspect_running_tasks():
+                worker_name = str(task_info.get("worker") or "")
+                task_name = str(task_info.get("name") or "")
+                if (
+                    not worker_name
+                    or self._is_manager_worker(worker_name)
+                    or task_name == "tasks.manage_study"
+                ):
+                    continue
+                if worker_name not in destinations:
+                    destinations.append(worker_name)
+
+        return destinations
+
+    def revoke_task(self, task_id: str, terminate_invokers: bool = True) -> None:
+        """Safely revokes a Celery task without crashing thread-pool manager workers.
+
+        Sends a non-terminating revoke globally so queued/scheduled tasks are discarded
+        everywhere, and sends SIGKILL termination exclusively to non-manager invoker workers.
 
         Args:
             task_id: Task UUID string to revoke.
+            terminate_invokers: Whether to also send terminate=True (SIGKILL) to GPU invokers.
         """
-        self.app.control.revoke(task_id, terminate=True, signal="SIGKILL")
+        self.app.control.revoke(task_id, terminate=False)
+        if terminate_invokers:
+            invoker_destinations = self.get_invoker_destinations()
+            if invoker_destinations:
+                self.app.control.revoke(
+                    task_id,
+                    terminate=True,
+                    signal="SIGKILL",
+                    destination=invoker_destinations,
+                )
 
     def inspect_active_queues(self) -> dict[str, list[str]]:
         """Queries active workers and their configured queues.
