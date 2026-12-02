@@ -1,7 +1,7 @@
-"""CIFS Samba dataset validator with fuzzy path suggestion capabilities."""
+"""CIFS Samba dataset validator with fuzzy path suggestion and session reconnection."""
 
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from loguru import logger
 import smbclient
 
@@ -12,9 +12,31 @@ DEFAULT_CIFS_PORT = int(os.getenv("CIFS_PORT", "23449"))
 
 _session_initialized: bool = False
 
+_SESSION_ERROR_KEYWORDS = (
+    "session",
+    "connection",
+    "closed",
+    "reset",
+    "broken pipe",
+    "timed out",
+    "timeout",
+    "socket",
+    "eof",
+    "disconnect",
+    "negotiate",
+    "transport",
+    "expired",
+    "tree",
+)
 
-def _init_smb_session() -> None:
-    """Initialize client configuration and register session for Samba connection."""
+
+def _init_smb_session(host: str = DEFAULT_CONTROL_HOST, port: int = DEFAULT_CIFS_PORT) -> None:
+    """Initialize client configuration and register session for Samba connection.
+
+    Args:
+        host: Target Samba server host.
+        port: Target Samba server port.
+    """
     global _session_initialized
     if not _session_initialized:
         try:
@@ -24,16 +46,49 @@ def _init_smb_session() -> None:
                 require_secure_negotiate=False,
             )
             smbclient.register_session(
-                DEFAULT_CONTROL_HOST,
+                host,
                 username=DEFAULT_CIFS_USER,
                 password=DEFAULT_CIFS_PASS,
-                port=DEFAULT_CIFS_PORT,
+                port=port,
                 require_signing=False,
                 encrypt=False,
             )
             _session_initialized = True
         except Exception as exc:
             logger.warning(f"Could not register persistent SMB session: {exc}")
+
+
+def _is_smb_session_error(exc: Exception) -> bool:
+    """Determine whether an SMB exception indicates a broken or stale session/connection.
+
+    Args:
+        exc: Raised exception from smbclient operation.
+
+    Returns:
+        bool: True if reconnecting the SMB session may recover the operation.
+    """
+    msg = f"{type(exc).__name__}: {exc}".lower()
+    if any(keyword in msg for keyword in _SESSION_ERROR_KEYWORDS):
+        return True
+    if isinstance(exc, FileNotFoundError) or "no such file" in msg or "0xc0000034" in msg or "0xc000003a" in msg:
+        return False
+    return True
+
+
+def _reset_and_reinit_smb_session(host: str = DEFAULT_CONTROL_HOST, port: int = DEFAULT_CIFS_PORT) -> None:
+    """Reset cached SMB connection state and establish a fresh session.
+
+    Args:
+        host: Target Samba server host.
+        port: Target Samba server port.
+    """
+    global _session_initialized
+    _session_initialized = False
+    try:
+        smbclient.reset_connection_cache()
+    except Exception:
+        pass
+    _init_smb_session(host=host, port=port)
 
 
 def convert_dataset_path_to_unc(dataset_path: str, host: str = DEFAULT_CONTROL_HOST) -> str:
@@ -80,7 +135,14 @@ def find_similar_dataset_suggestions(
     target_needle = target_names[-1] if target_names else project
 
     try:
-        entries = smbclient.listdir(project_unc, port=port)
+        try:
+            entries = smbclient.listdir(project_unc, port=port)
+        except Exception as list_exc:
+            if _is_smb_session_error(list_exc):
+                _reset_and_reinit_smb_session(host=host, port=port)
+                entries = smbclient.listdir(project_unc, port=port)
+            else:
+                raise
         for entry in entries:
             entry_clean = entry.strip("\\/")
             if target_needle.lower() in entry_clean.lower() or any(
@@ -106,6 +168,9 @@ def validate_dataset_cifs(
 ) -> Dict[str, Any]:
     """Validate physical presence of a dataset descriptor on the CIFS share.
 
+    Automatically resets _session_initialized and retries _init_smb_session() once
+    when an SMB session or socket error occurs (e.g. after a NAS restart).
+
     Args:
         dataset_path: Absolute path to the dataset YAML descriptor.
         host: Host IP or hostname.
@@ -114,11 +179,19 @@ def validate_dataset_cifs(
     Returns:
         Dict[str, Any]: Validation payload including validity flag, size, and suggestions.
     """
-    _init_smb_session()
+    _init_smb_session(host=host, port=port)
     unc_path = convert_dataset_path_to_unc(dataset_path, host=host)
 
     try:
-        stat_info = smbclient.stat(unc_path, port=port)
+        try:
+            stat_info = smbclient.stat(unc_path, port=port)
+        except Exception as first_exc:
+            if _is_smb_session_error(first_exc):
+                logger.warning(f"SMB session error detected ({first_exc}); reinitializing SMB session once.")
+                _reset_and_reinit_smb_session(host=host, port=port)
+                stat_info = smbclient.stat(unc_path, port=port)
+            else:
+                raise
         return {
             "valid": True,
             "path": dataset_path,
