@@ -43,9 +43,9 @@ export const PipelineProgressViewer: React.FC<PipelineProgressViewerProps> = ({
   const [showTechnical, setShowTechnical] = useState<boolean>(false);
 
   // Derive stage status based on study lifecycle
-  const isStarted = studyState === 'STARTED' || studyState === 'SUCCESS' || studyState === 'COMPLETED';
-  const isFinished = studyState === 'COMPLETED' || (resultsData && Object.keys(resultsData).length > 0);
-  const isFailed = studyState === 'FAILURE' || (errorData && !isFinished);
+  const isStarted = studyState === 'STARTED' || studyState === 'RUNNING' || studyState === 'SUCCESS' || studyState === 'COMPLETED';
+  const isFinished = studyState === 'COMPLETED' || studyState === 'SUCCESS' || (Boolean(resultsData && Object.keys(resultsData).length > 0) && studyState !== 'STARTED' && studyState !== 'RUNNING' && studyState !== 'PENDING' && studyState !== 'RETRY');
+  const isFailed = studyState === 'FAILURE' || studyState === 'REVOKED' || (errorData && !isFinished && studyState !== 'STARTED' && studyState !== 'RUNNING');
   const errStr = typeof errorData === 'string' ? errorData : JSON.stringify(errorData || {});
   const isDataCheckFailed = Boolean(isFailed && (errStr.includes('check_dataset') || errStr.includes('Dataset') || errStr.includes('502')));
   const isEnvCheckFailed = Boolean(isFailed && (errStr.includes('GPU') || errStr.includes('MinIO') || errStr.includes('501') || errStr.includes('503')));
