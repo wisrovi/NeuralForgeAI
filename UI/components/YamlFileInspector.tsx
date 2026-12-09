@@ -30,6 +30,8 @@ export interface YamlParsedData {
   optimizer?: string;
   lr0?: number;
   cache?: string | boolean;
+  sweeperDebug?: string;
+  rootDebug?: string;
 }
 
 export interface YamlValidationResult {
@@ -87,6 +89,9 @@ export const inspectYamlContent = (content: string): YamlValidationResult => {
       } else if (/^(style|type)\s*:/i.test(trimmed)) {
         const val = trimmed.replace(/^(style|type)\s*:\s*/i, '').replace(/["']/g, '').trim();
         result.parsed.taskType = val;
+      } else if (/^debug\s*:/i.test(trimmed)) {
+        const val = trimmed.replace(/^debug\s*:\s*/i, '').replace(/["']/g, '').trim();
+        if (val) result.parsed.rootDebug = val;
       }
       continue;
     }
@@ -122,6 +127,9 @@ export const inspectYamlContent = (content: string): YamlValidationResult => {
         result.parsed.studyName = trimmed.replace(/^study_name\s*:\s*/i, '').replace(/["']/g, '').trim();
       } else if (/^fitness\s*:/i.test(trimmed)) {
         result.parsed.fitness = trimmed.replace(/^fitness\s*:\s*/i, '').replace(/["']/g, '').trim();
+      } else if (/^debug\s*:/i.test(trimmed)) {
+        const val = trimmed.replace(/^debug\s*:\s*/i, '').replace(/["']/g, '').trim();
+        if (val) result.parsed.sweeperDebug = val;
       }
     }
   }
