@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Rocket, FileCode, CheckCircle, AlertCircle, AlertTriangle, Zap, Loader2, X, Info, UploadCloud, HardDrive, ShieldAlert, Search, Server, Clock, Activity, Flame, Calendar } from 'lucide-react';
+import { Rocket, FileCode, CheckCircle, AlertCircle, AlertTriangle, Zap, Loader2, X, XCircle, Info, UploadCloud, HardDrive, ShieldAlert, Search, Server, Clock, Activity, Flame, Calendar } from 'lucide-react';
 import { UPLOAD_API_CONFIG } from '../constants';
 import { UserProfile, ProjectDefinition, UserRole } from '../types';
 import SearchableSelect from './SearchableSelect';
@@ -10,6 +10,30 @@ import SmartConfigBuilder from './SmartConfigBuilder';
 import LiveTrainingTelemetry from './LiveTrainingTelemetry';
 import DatasetPreflightHealth from './DatasetPreflightHealth';
 import YamlFileInspector, { inspectYamlContent, YamlParsedData } from './YamlFileInspector';
+
+const CANCELLABLE_STUDY_STATES = new Set(['PENDING', 'SCHEDULED', 'STARTED', 'RUNNING', 'RETRY']);
+
+export const formatApiErrorDetail = (detail: any, fallback = 'Request failed'): string => {
+  if (!detail) return fallback;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const loc = Array.isArray(item.loc) ? item.loc.join('.') : '';
+          const msg = item.msg || item.message || JSON.stringify(item);
+          return loc ? `${loc}: ${msg}` : msg;
+        }
+        return String(item);
+      })
+      .join('; ');
+  }
+  if (typeof detail === 'object') {
+    return detail.message || detail.error || detail.detail || JSON.stringify(detail);
+  }
+  return String(detail);
+};
 
 interface LaunchTrainingViewProps {
   users: UserProfile[];
