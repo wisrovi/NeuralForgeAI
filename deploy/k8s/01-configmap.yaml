@@ -7,6 +7,7 @@ metadata:
     app.kubernetes.io/part-of: train-service2
     app.kubernetes.io/component: control
 data:
+  TZ: "Europe/Madrid"
   CONTROL_HOST: "192.168.10.252"
   REDIS_URL: "redis://192.168.10.252:23437/0"
   OPTUNA_DB_URL: "postgresql://postgres:postgres@192.168.10.252:23436/wyoloservice"
