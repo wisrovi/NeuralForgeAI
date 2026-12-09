@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Copy, Check, Server, Shield, Key, Database, Cpu, Code } from 'lucide-react';
+import { Copy, Check, Server, Shield, Database, Cpu, Code } from 'lucide-react';
+import { CONTROL_HOST } from '../constants';
 
 interface EndpointDef {
   id: string;
@@ -29,12 +30,18 @@ const ApiDocsView: React.FC = () => {
     { id: 'examples', name: 'Automation Examples', icon: <Code size={18} /> },
   ];
 
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '192.168.1.137';
+  const rawBrowserHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const currentHost = rawBrowserHost && rawBrowserHost !== 'localhost' && rawBrowserHost !== '127.0.0.1'
+    ? rawBrowserHost
+    : CONTROL_HOST;
+  const currentUiPort = typeof window !== 'undefined' ? window.location.port : '';
+  const apiPort = currentUiPort === '32432' ? '32442' : '23442';
+  const resolvedApiBaseUrl = `http://${currentHost}:${apiPort}`;
 
   const pythonExample = `import requests
 
 # API Configuration
-API_URL = "http://${currentHost}:23442/train"
+API_URL = "${resolvedApiBaseUrl}/train"
 
 def launch_training(yaml_path, mode="public", priority="medium"):
     """Launches a training job via script."""
@@ -162,7 +169,7 @@ if __name__ == "__main__":
             {categories.find(c => c.id === activeCategory)?.name}
           </h2>
           <p className="text-gray-500 dark:text-gray-400">
-            Base URL: <code className="bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded text-sm font-mono text-pink-500">http://192.168.10.252:23442</code>
+            Base URL: <code className="bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded text-sm font-mono text-pink-500">{resolvedApiBaseUrl}</code>
           </p>
         </div>
 
