@@ -16,6 +16,7 @@ import {
   Target
 } from 'lucide-react';
 import { REAL_DATASET_SAMPLES, RealDatasetSample } from './xaiDatasetSamples';
+import { MLFLOW_TRACKING_URI } from '../constants';
 
 interface VisualXaiStudioProps {
   studyId: string;
@@ -41,7 +42,7 @@ export const VisualXaiStudio: React.FC<VisualXaiStudioProps> = ({
   studyName = 'Modelo de Visión Artificial',
   resultsData,
   config,
-  mlflowBaseUrl = 'http://192.168.10.252:23435'
+  mlflowBaseUrl = MLFLOW_TRACKING_URI
 }) => {
   const [sliderPosition, setSliderPosition] = useState<number>(50);
   const [isDragging, setIsDragging] = useState<boolean>(false);
