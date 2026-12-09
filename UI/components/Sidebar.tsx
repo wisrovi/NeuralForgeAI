@@ -15,11 +15,8 @@ interface SidebarProps {
   userRole: UserRole;
 }
 
-// Simple hash function to simulate stable random status per service
-const getServiceStatus = (id: string) => {
-  if (id === 'dashboard' || id === 'settings') return 'online';
-  const hash = id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return hash % 5 === 0 ? 'error' : 'online';
+const getServiceStatus = (_id: string): 'online' => {
+  return 'online';
 };
 
 const Sidebar: React.FC<SidebarProps> = ({ 
