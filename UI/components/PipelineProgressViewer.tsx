@@ -43,9 +43,11 @@ export const PipelineProgressViewer: React.FC<PipelineProgressViewerProps> = ({
   const [showTechnical, setShowTechnical] = useState<boolean>(false);
 
   // Derive stage status based on study lifecycle
-  const isStarted = studyState === 'STARTED' || studyState === 'RUNNING' || studyState === 'SUCCESS' || studyState === 'COMPLETED';
-  const isFinished = studyState === 'COMPLETED' || studyState === 'SUCCESS' || (Boolean(resultsData && Object.keys(resultsData).length > 0) && studyState !== 'STARTED' && studyState !== 'RUNNING' && studyState !== 'PENDING' && studyState !== 'RETRY');
-  const isFailed = studyState === 'FAILURE' || studyState === 'REVOKED' || (errorData && !isFinished && studyState !== 'STARTED' && studyState !== 'RUNNING');
+  const normState = String(studyState || '').toUpperCase();
+  const isScheduled = normState === 'SCHEDULED';
+  const isStarted = normState === 'STARTED' || normState === 'RUNNING' || normState === 'SUCCESS' || normState === 'COMPLETED';
+  const isFailed = normState === 'FAILURE' || normState === 'FAILED' || normState === 'REVOKED' || (Boolean(errorData) && normState !== 'COMPLETED' && normState !== 'SUCCESS' && normState !== 'STARTED' && normState !== 'RUNNING' && !isScheduled);
+  const isFinished = !isFailed && !isScheduled && (normState === 'COMPLETED' || normState === 'SUCCESS');
   const errStr = typeof errorData === 'string' ? errorData : JSON.stringify(errorData || {});
   const isDataCheckFailed = Boolean(isFailed && (errStr.includes('check_dataset') || errStr.includes('Dataset') || errStr.includes('502')));
   const isEnvCheckFailed = Boolean(isFailed && (errStr.includes('GPU') || errStr.includes('MinIO') || errStr.includes('501') || errStr.includes('503')));
@@ -58,7 +60,7 @@ export const PipelineProgressViewer: React.FC<PipelineProgressViewerProps> = ({
       description: 'Verificación de tarjeta gráfica, memoria VRAM y conexión al almacenamiento seguro.',
       icon: <Cpu size={16} />,
       status: isEnvCheckFailed ? 'failed' : isStarted ? 'completed' : 'pending',
-      detail: isEnvCheckFailed ? 'Error en GPU o Almacenamiento' : isStarted ? (activeInvoker || 'GPU Asignada') : 'En espera'
+      detail: isEnvCheckFailed ? 'Error en GPU o Almacenamiento' : isScheduled ? 'Programado' : isStarted ? (activeInvoker || 'GPU Asignada') : 'En espera'
     },
     {
       id: 'step_data',
