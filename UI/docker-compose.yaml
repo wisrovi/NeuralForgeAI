@@ -1,26 +1,23 @@
 version: '3.8'
 
-services:    
+services:
   ui:
-    build: 
+    build:
       context: .
       args:
-        - VITE_API_HOST=${API_HOST}
-        - VITE_CONTROL_HOST=${CONTROL_HOST}
+        - VITE_API_HOST=${API_HOST:-192.168.10.252}
+        - VITE_CONTROL_HOST=${CONTROL_HOST:-192.168.10.252}
     image: wisrovi/train_service:w_darwin_ops_frontend_v1.1.0
     ports:
       - "23432:4173"
     environment:
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - VITE_CONTROL_PROXY_TARGET=http://192.168.1.68:23442
-      - VITE_API_URL=http://192.168.1.68:23442
-      - VITE_MLFLOW_TRACKING_URI=http://192.168.10.252:23435
-      - VITE_REDIS_TRACKING_URL=http://192.168.10.252:23438
-      - VITE_FILEBROWSER_URL=http://192.168.10.252:23448/VITE_FILEBROWSER_URL
-      # CONTROL_HOST
-      - CONTROL_HOST=192.168.1.68
-      - CIFS_USER=wisrovi
-      - CIFS_PASS=wyoloservice
-      # gemini api key
-      - GEMINI_API_KEY=AIzaSyB2Ny-uqnwANVOXAXS3cT-U1AZ3bvldKAU
-
+      - TZ=Europe/Madrid
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-<your_gemini_api_key>}
+      - VITE_CONTROL_PROXY_TARGET=http://${CONTROL_HOST:-192.168.10.252}:23442
+      - VITE_API_URL=http://${CONTROL_HOST:-192.168.10.252}:23442
+      - VITE_MLFLOW_TRACKING_URI=http://${CONTROL_HOST:-192.168.10.252}:23435
+      - VITE_REDIS_TRACKING_URL=http://${CONTROL_HOST:-192.168.10.252}:23438
+      - VITE_FILEBROWSER_URL=http://${CONTROL_HOST:-192.168.10.252}:23448/
+      - CONTROL_HOST=${CONTROL_HOST:-192.168.10.252}
+      - CIFS_USER=${CIFS_USER:-<your_username>}
+      - CIFS_PASS=${CIFS_PASS:-<your_password>}
