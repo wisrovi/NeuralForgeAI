@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Server, Cpu, CheckCircle2, Zap, ShieldCheck, ChevronRight, Settings2, Info } from 'lucide-react';
+import { Server, Cpu, CheckCircle2, Zap, ShieldCheck, Settings2, AlertCircle } from 'lucide-react';
 
 export interface WorkerNodeInfo {
   id: string;
@@ -13,6 +13,17 @@ export interface WorkerNodeInfo {
   recommended?: boolean;
 }
 
+const SHARED_CLUSTER_QUEUES = new Set([
+  'managers',
+  'gpus',
+  'gpus_high',
+  'gpus_medium',
+  'gpus_low',
+  'wyolo_gpu_queue',
+]);
+
+const IPV4_QUEUE_REGEX = /^\d+\.\d+\.\d+\.\d+$/;
+
 const STATIC_NODE_METADATA: Record<string, { friendlyName: string; gpuType: string; tier: 'ultra' | 'standard' | 'economy' }> = {
   '192.168.1.72': { friendlyName: 'Estación Titán (Ultra)', gpuType: 'NVIDIA RTX 4090 (24GB)', tier: 'ultra' },
   '192.168.1.79': { friendlyName: 'Estación Rápida 4060', gpuType: 'NVIDIA RTX 4060 (8GB)', tier: 'standard' },
@@ -25,6 +36,30 @@ const STATIC_NODE_METADATA: Record<string, { friendlyName: string; gpuType: stri
   '192.168.1.40': { friendlyName: 'Estación Dani (3070)', gpuType: 'NVIDIA RTX 3070 (8GB)', tier: 'standard' },
   '192.168.1.46': { friendlyName: 'Estación Tomás', gpuType: 'NVIDIA RTX GPU', tier: 'economy' },
   '192.168.1.110': { friendlyName: 'Estación Yaiza', gpuType: 'NVIDIA RTX GPU', tier: 'economy' },
+};
+
+export const extractPrivateQueueFromWorker = (invokerName: string, queues: string[]): string | null => {
+  if (
+    invokerName.includes('NAS_Train_service') ||
+    invokerName.includes('neuralforge-manager') ||
+    queues.includes('managers')
+  ) {
+    return null;
+  }
+
+  for (const q of queues) {
+    if (typeof q === 'string' && IPV4_QUEUE_REGEX.test(q.trim())) {
+      return q.trim();
+    }
+  }
+
+  for (const q of queues) {
+    if (typeof q === 'string' && q.trim() && !SHARED_CLUSTER_QUEUES.has(q.trim())) {
+      return q.trim();
+    }
+  }
+
+  return null;
 };
 
 interface WorkerFleetSelectorProps {
@@ -43,15 +78,6 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
   const [nodes, setNodes] = useState<WorkerNodeInfo[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [expertMode, setExpertMode] = useState<boolean>(false);
-  const [purgedIps, setPurgedIps] = useState<Record<string, boolean>>({});
-
-  const handlePurgeVram = (ip: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setPurgedIps(prev => ({ ...prev, [ip]: true }));
-    setTimeout(() => {
-      setPurgedIps(prev => ({ ...prev, [ip]: false }));
-    }, 2000);
-  };
 
   useEffect(() => {
     let isMounted = true;
@@ -65,23 +91,23 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
         if (data.workers && typeof data.workers === 'object') {
           for (const [invokerName, queues] of Object.entries(data.workers)) {
             if (Array.isArray(queues) && queues.length > 0) {
-              const ip = queues[0];
-              if (ip && ip.startsWith('192.168.')) {
-                const meta = STATIC_NODE_METADATA[ip] || {
-                  friendlyName: `Equipo GPU (${ip})`,
+              const privateQueue = extractPrivateQueueFromWorker(invokerName, queues as string[]);
+              if (privateQueue) {
+                const meta = STATIC_NODE_METADATA[privateQueue] || {
+                  friendlyName: `Equipo GPU (${privateQueue})`,
                   gpuType: 'NVIDIA CUDA GPU',
-                  tier: 'standard'
+                  tier: 'standard' as const
                 };
                 workerList.push({
                   id: invokerName,
-                  ip,
+                  ip: privateQueue,
                   name: invokerName.replace('celery@', ''),
                   friendlyName: meta.friendlyName,
                   gpuType: meta.gpuType,
                   tier: meta.tier,
                   status: 'online',
-                  queues: queues.slice(1),
-                  recommended: ip === '192.168.1.68' || ip === '192.168.1.72'
+                  queues: (queues as string[]).filter((q) => q !== privateQueue),
+                  recommended: privateQueue === '192.168.1.72' || privateQueue === '192.168.1.68'
                 });
               }
             }
@@ -90,28 +116,15 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
         if (isMounted) {
           setNodes(workerList);
           setLoading(false);
-          // Auto-select if none selected
           if (!selectedWorkerIp && workerList.length > 0) {
-            const defaultNode = workerList.find(n => n.recommended) || workerList[0];
+            const defaultNode = workerList.find((n) => n.recommended) || workerList[0];
             onSelectWorker(defaultNode.ip);
           }
         }
       } catch (err) {
-        console.warn('Could not load dynamic worker fleet, using fallback nodes:', err);
-        // Fallback list
-        const fallbackList: WorkerNodeInfo[] = Object.entries(STATIC_NODE_METADATA).map(([ip, meta]) => ({
-          id: `worker-${ip.split('.')[3]}`,
-          ip,
-          name: `worker-${ip}`,
-          friendlyName: meta.friendlyName,
-          gpuType: meta.gpuType,
-          tier: meta.tier,
-          status: 'online',
-          queues: ['gpus_high', 'gpus_medium'],
-          recommended: ip === '192.168.1.68'
-        }));
+        console.warn('Could not load dynamic worker fleet:', err);
         if (isMounted) {
-          setNodes(fallbackList);
+          setNodes([]);
           setLoading(false);
         }
       }
@@ -119,11 +132,10 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
 
     fetchWorkers();
     return () => { isMounted = false; };
-  }, [workersApiUrl]);
+  }, [effectiveWorkersUrl]);
 
   return (
     <div className="space-y-3">
-      {/* Header with Dual Mode Toggle */}
       <div className="flex items-center justify-between">
         <div>
           <label className="block text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
@@ -131,7 +143,7 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
             ¿Dónde quieres que entrene la IA?
           </label>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Selecciona el equipo con tarjeta gráfica para procesar tu modelo.
+            Selecciona el equipo con tarjeta gráfica privada para procesar tu modelo.
           </p>
         </div>
         <button
@@ -145,10 +157,16 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
         </button>
       </div>
 
-      {/* Grid of Nodes */}
       {loading ? (
         <div className="p-4 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 text-center text-xs text-gray-500">
           Detectando equipos disponibles en el clúster...
+        </div>
+      ) : nodes.length === 0 ? (
+        <div className="p-4 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2.5">
+          <AlertCircle size={16} className="text-amber-500 shrink-0" />
+          <span>
+            No hay workers GPU privados en línea actualmente. Cambia a modo <strong>Public</strong> o especifica una cola privada manualmente en Modo Técnico.
+          </span>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto pr-1">
@@ -184,11 +202,10 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
                   )}
                 </div>
 
-                {/* Footer Badges & Expert Info */}
                 <div className="mt-2 pt-2 border-t border-gray-100 dark:border-gray-800/60 flex items-center justify-between text-[10px]">
                   {expertMode ? (
                     <div className="flex items-center justify-between w-full font-mono text-gray-500 dark:text-gray-400">
-                      <span>IP: {node.ip}</span>
+                      <span>Cola: {node.ip}</span>
                       <span className="text-[9px] bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
                         {node.name.slice(0, 14)}
                       </span>
@@ -210,18 +227,6 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
                           Recomendado
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={(e) => handlePurgeVram(node.ip, e)}
-                        title="Limpiar cachés de PyTorch y VRAM en este nodo"
-                        className="ml-auto text-[10px] text-gray-400 hover:text-blue-500 transition-colors flex items-center gap-1"
-                      >
-                        {purgedIps[node.ip] ? (
-                          <span className="text-emerald-500 font-bold">¡VRAM OK!</span>
-                        ) : (
-                          <span>Optimizar</span>
-                        )}
-                      </button>
                     </>
                   )}
                 </div>
@@ -231,10 +236,9 @@ export const WorkerFleetSelector: React.FC<WorkerFleetSelectorProps> = ({
         </div>
       )}
 
-      {/* Manual Input Fallback in Expert Mode */}
       {expertMode && (
         <div className="pt-2 flex items-center gap-2">
-          <span className="text-xs text-gray-500 font-mono">IP Manual:</span>
+          <span className="text-xs text-gray-500 font-mono">Cola / IP Manual:</span>
           <input
             type="text"
             value={selectedWorkerIp}
