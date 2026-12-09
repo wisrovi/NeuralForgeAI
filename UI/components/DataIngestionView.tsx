@@ -2,6 +2,28 @@ import React, { useState, useRef } from 'react';
 import { UploadCloud, File, User, CheckCircle, AlertCircle, Loader2, X, FileCode, Tag, Info } from 'lucide-react';
 import { UPLOAD_API_CONFIG } from '../constants';
 
+const formatApiDetail = (detail: any, fallback: string): string => {
+  if (!detail) return fallback;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const loc = Array.isArray(item.loc) ? item.loc.join('.') : '';
+          const msg = item.msg || item.message || JSON.stringify(item);
+          return loc ? `${loc}: ${msg}` : msg;
+        }
+        return String(item);
+      })
+      .join('; ');
+  }
+  if (typeof detail === 'object') {
+    return detail.message || detail.error || JSON.stringify(detail);
+  }
+  return String(detail);
+};
+
 const DataIngestionView: React.FC = () => {
   const [username, setUsername] = useState('');
   const [projectName, setProjectName] = useState('');
@@ -12,6 +34,17 @@ const DataIngestionView: React.FC = () => {
   const [showTemplate, setShowTemplate] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const acceptYamlFile = (candidate: File) => {
+    if (!/\.(ya?ml)$/i.test(candidate.name)) {
+      setUploadStatus('error');
+      setResponseMsg('File must be a YAML configuration (.yaml or .yml).');
+      return;
+    }
+    setFile(candidate);
+    setUploadStatus('idle');
+    setResponseMsg('');
+  };
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -26,15 +59,13 @@ const DataIngestionView: React.FC = () => {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setFile(e.dataTransfer.files[0]);
-      setUploadStatus('idle');
+      acceptYamlFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-      setUploadStatus('idle');
+      acceptYamlFile(e.target.files[0]);
     }
   };
 
@@ -46,29 +77,27 @@ const DataIngestionView: React.FC = () => {
     setResponseMsg('');
 
     const formData = new FormData();
+    formData.append('config_file', file);
+    formData.append('mode', 'public');
+    formData.append('priority', 'medium');
     formData.append('username', username);
+    formData.append('author', username);
     formData.append('project_name', projectName);
-    formData.append('file', file);
 
     try {
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
       const response = await fetch(UPLOAD_API_CONFIG.url, {
         method: UPLOAD_API_CONFIG.method,
         body: formData,
-        // Note: Content-Type header is typically set automatically by the browser for FormData
       });
 
-      if (!response.ok) throw new Error('Upload failed');
-      
-      const data = await response.json();
-      console.log('Upload success:', data);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(formatApiDetail(data.detail, `Upload failed (HTTP ${response.status})`));
+      }
       
       setUploadStatus('success');
-      setResponseMsg(`Experiment '${projectName}' submitted successfully. Job ID: ${data.id || 'Job-X99'}`);
+      setResponseMsg(`Experiment '${projectName}' submitted successfully. Study ID: ${data.study_id}`);
       
-      // Reset form after delay
       setTimeout(() => {
         setFile(null);
         setUsername('');
@@ -77,15 +106,13 @@ const DataIngestionView: React.FC = () => {
         setResponseMsg('');
       }, 5000);
 
-    } catch (error) {
-      console.error(error);
+    } catch (error: any) {
       setUploadStatus('error');
-      setResponseMsg('Failed to connect to orchestration server. Please check your network.');
+      setResponseMsg(error?.message || 'Failed to connect to orchestration server. Please check your network.');
     }
   };
 
-  const yamlTemplate = `debug: wisrovi
-model: "yolov8n-cls.pt"
+  const yamlTemplate = `model: "yolov8n-cls.pt"
 
 # Data Configuration
 train:
@@ -93,7 +120,7 @@ train:
   epochs: 20
   imgsz: 640
 
-# Hyperparameter Optimization (Ray Tune)
+# Hyperparameter Optimization (Optuna)
 sweeper:
   version: 2
   study_name: "example_classification"
@@ -113,17 +140,13 @@ metadata:
     <div className="max-w-5xl mx-auto animate-fade-in-up pb-10">
       <div className="mb-8">
         <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Experiment Ingestion</h2>
-        <p className="text-gray-500 dark:text-gray-400">Submit YAML configurations to trigger remote training jobs and genetic optimization pipelines.</p>
+        <p className="text-gray-500 dark:text-gray-400">Submit YAML configurations to trigger remote training jobs and hyperparameter optimization pipelines.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* Form Section */}
         <div className="lg:col-span-2 space-y-6">
           <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
-            
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-              {/* Username Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Author / User
@@ -143,7 +166,6 @@ metadata:
                 </div>
               </div>
 
-              {/* Project Name Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Experiment Name
@@ -164,11 +186,10 @@ metadata:
               </div>
             </div>
 
-            {/* Drag & Drop Zone */}
             <div className="mb-6">
               <div className="flex justify-between items-center mb-2">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Experiment Config (.yaml)
+                  Experiment Config (.yaml, .yml)
                 </label>
                 <button 
                   type="button"
@@ -180,7 +201,6 @@ metadata:
                 </button>
               </div>
 
-              {/* Template Preview */}
               {showTemplate && (
                 <div className="mb-4 bg-gray-900 rounded-lg p-4 border border-gray-700 overflow-x-auto">
                   <pre className="text-xs font-mono text-green-400">{yamlTemplate}</pre>
@@ -206,13 +226,13 @@ metadata:
                     ref={fileInputRef} 
                     className="hidden" 
                     onChange={handleFileSelect}
-                    accept=".yaml,.yml,.json"
+                    accept=".yaml,.yml"
                   />
                   <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full flex items-center justify-center mx-auto mb-4">
                     <FileCode size={32} />
                   </div>
                   <p className="text-gray-900 dark:text-white font-medium mb-1">Upload YAML Configuration</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Drag and drop or click to browse</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Drag and drop or click to browse (.yaml, .yml)</p>
                 </div>
               ) : (
                 <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4 flex items-center justify-between animate-fade-in">
@@ -236,7 +256,6 @@ metadata:
               )}
             </div>
 
-            {/* Status Messages */}
             {uploadStatus === 'error' && (
               <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-lg text-sm flex items-center gap-2">
                 <AlertCircle size={16} />
@@ -251,7 +270,6 @@ metadata:
               </div>
             )}
 
-            {/* Submit Button */}
             <button
               type="submit"
               disabled={!file || !username || !projectName || uploadStatus === 'uploading'}
@@ -278,7 +296,6 @@ metadata:
           </form>
         </div>
 
-        {/* Info / Sidebar Panel */}
         <div className="space-y-6">
           <div className="bg-gray-50 dark:bg-gray-900/50 rounded-xl p-6 border border-gray-200 dark:border-gray-800">
              <div className="flex items-center gap-2 mb-4">
@@ -290,7 +307,7 @@ metadata:
                  <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5"></div>
                  <div>
                    <strong className="block text-gray-700 dark:text-gray-300">File Format</strong>
-                   Must be a valid YAML file containing <code>model</code>, <code>train</code>, and <code>sweeper</code> blocks.
+                   Must be a valid YAML file (<code>.yaml</code> or <code>.yml</code>) containing a <code>train.data</code> dataset path.
                  </div>
                </li>
                <li className="flex gap-2">
@@ -318,11 +335,10 @@ metadata:
              <div className="mt-3 text-xs text-purple-700 dark:text-purple-400 space-y-1">
                <p>Param: <code>username</code> (string)</p>
                <p>Param: <code>project_name</code> (string)</p>
-               <p>File: <code>file</code> (multipart/form-data)</p>
+               <p>File: <code>config_file</code> (multipart/form-data .yaml/.yml)</p>
              </div>
           </div>
         </div>
-
       </div>
     </div>
   );
