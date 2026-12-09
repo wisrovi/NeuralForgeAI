@@ -4,22 +4,21 @@ import {
   Cpu, 
   Clock, 
   TrendingDown, 
-  TrendingUp, 
-  Layers, 
-  CheckCircle2, 
-  Zap, 
-  Maximize2,
   ChevronDown,
   ChevronUp,
   Target,
   ExternalLink,
   ShieldCheck,
-  Flame
+  Zap,
+  Calendar
 } from 'lucide-react';
+import { MLFLOW_TRACKING_URI } from '../constants';
 
 interface LiveTrainingTelemetryProps {
   studyId: string;
   studyName?: string;
+  studyState?: string;
+  scheduledEta?: string | null;
   activeWorker?: string;
   currentEpoch?: number;
   totalEpochs?: number;
@@ -34,7 +33,9 @@ interface LiveTrainingTelemetryProps {
 export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
   studyId,
   studyName = 'Modelo en Entrenamiento',
-  activeWorker = '192.168.1.68',
+  studyState = 'STARTED',
+  scheduledEta = null,
+  activeWorker,
   currentEpoch = 0,
   totalEpochs = 5,
   etaSeconds = 0,
@@ -46,13 +47,28 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
 }) => {
   const [showLossCurves, setShowLossCurves] = useState<boolean>(true);
 
+  const normalizedState = String(studyState || '').toUpperCase();
+  const isScheduled = normalizedState === 'SCHEDULED' && !isCompleted;
+  const isPending = normalizedState === 'PENDING' && !isCompleted;
+  const isFailed = (normalizedState === 'FAILURE' || normalizedState === 'FAILED') && !isCompleted;
+  const isRevoked = (normalizedState === 'REVOKED' || normalizedState === 'CANCELLED') && !isCompleted;
+
   const progressPercent = isCompleted ? 100 : Math.round((currentEpoch / Math.max(totalEpochs, 1)) * 100);
+  const effectiveWorkerLabel = activeWorker || (isScheduled ? 'En espera de horario programado' : 'Pendiente de asignación');
+  const cleanMlflowBase = MLFLOW_TRACKING_URI.replace(/\/$/, '');
 
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
     const remainder = secs % 60;
     return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
   };
+
+  const formattedScheduledEta = scheduledEta
+    ? (() => {
+        const dt = new Date(scheduledEta);
+        return isNaN(dt.getTime()) ? scheduledEta : dt.toLocaleString();
+      })()
+    : null;
 
   // Real recorded telemetry metrics from MLflow run
   const hasRealMetrics = Boolean(realMetrics && Object.keys(realMetrics).length > 0);
@@ -63,28 +79,14 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
   const recallVal = realMetrics ? (realMetrics['metrics/recall(B)'] ?? realMetrics['metrics/recallB'] ?? realMetrics['recall']) : undefined;
   const map50Val = realMetrics ? (realMetrics['metrics/mAP50(B)'] ?? realMetrics['metrics/mAP50B'] ?? realMetrics['mAP50']) : undefined;
 
-  // Resolve deep link to MLflow experiment / run
   const [resolvedExperimentId, setResolvedExperimentId] = useState<string | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
     if (!studyName || studyName === 'Modelo en Entrenamiento') return;
 
-    if (studyName === 'Detector_Cesped_V3') {
-      setResolvedExperimentId('109');
-      return;
-    }
-    if (studyName === 'AREPO_ProtSup_Detector_v3_20261022') {
-      setResolvedExperimentId('97');
-      return;
-    }
-    if (studyName === 'Tattoo_detector') {
-      setResolvedExperimentId('110');
-      return;
-    }
-
     const isBrowser = typeof window !== 'undefined';
-    const apiBase = isBrowser ? '/mlflow-proxy' : 'http://192.168.10.252:23435';
+    const apiBase = isBrowser ? '/mlflow-proxy' : cleanMlflowBase;
 
     fetch(`${apiBase}/api/2.0/mlflow/experiments/get-by-name?experiment_name=${encodeURIComponent(studyName)}`)
       .then(res => res.ok ? res.json() : null)
@@ -96,34 +98,46 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
       .catch(() => {});
 
     return () => { isCancelled = true; };
-  }, [studyName]);
+  }, [studyName, cleanMlflowBase]);
 
   const targetMlflowUrl = mlflowUrl || 
     (resolvedExperimentId 
-      ? `http://192.168.10.252:23435/#/experiments/${resolvedExperimentId}` 
-      : 'http://192.168.10.252:23435/');
+      ? `${cleanMlflowBase}/#/experiments/${resolvedExperimentId}` 
+      : `${cleanMlflowBase}/`);
+
+  const badgeConfig = isCompleted
+    ? { label: 'Finalizado', cls: 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800' }
+    : isScheduled
+      ? { label: 'Programado', cls: 'bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-950/40 dark:border-indigo-800' }
+      : isPending
+        ? { label: 'En Cola', cls: 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/40 dark:border-amber-800' }
+        : isFailed
+          ? { label: 'Fallido', cls: 'bg-red-50 text-red-600 border-red-200 dark:bg-red-950/40 dark:border-red-800' }
+          : isRevoked
+            ? { label: 'Cancelado', cls: 'bg-gray-100 text-gray-600 border-gray-300 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700' }
+            : { label: 'Entrenando en Vivo', cls: 'bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-950/40 dark:border-blue-800' };
 
   return (
     <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
-            <Activity size={20} className={isCompleted ? '' : 'animate-pulse'} />
+          <div className={`p-2 rounded-lg ${isScheduled ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400' : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'}`}>
+            {isScheduled ? (
+              <Calendar size={20} />
+            ) : (
+              <Activity size={20} className={isCompleted || isFailed || isRevoked || isPending ? '' : 'animate-pulse'} />
+            )}
           </div>
           <div>
             <h4 className="font-bold text-gray-900 dark:text-white text-sm flex items-center gap-2">
               Telemetría y Evolución en Tiempo Real
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                isCompleted 
-                  ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800' 
-                  : 'bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-950/40 dark:border-blue-800'
-              }`}>
-                {isCompleted ? 'Finalizado' : 'Entrenando en Vivo'}
+              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeConfig.cls}`}>
+                {badgeConfig.label}
               </span>
             </h4>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              GPU Asignada: <span className="font-mono font-medium text-gray-700 dark:text-gray-300">{activeWorker}</span> • ID: <span className="font-mono text-[11px]">{studyId.slice(0, 8)}...</span>
+              GPU Asignada: <span className="font-mono font-medium text-gray-700 dark:text-gray-300">{effectiveWorkerLabel}</span> • ID: <span className="font-mono text-[11px]">{studyId.slice(0, 8)}...</span>
             </p>
           </div>
         </div>
@@ -138,6 +152,17 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
         </button>
       </div>
 
+      {/* Scheduled Start Notice */}
+      {isScheduled && formattedScheduledEta && (
+        <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 rounded-xl flex items-center gap-3 text-xs text-indigo-900 dark:text-indigo-200">
+          <Calendar size={18} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <div>
+            <span className="font-bold block">Ejecución Diferida Programada</span>
+            <span className="opacity-90">Inicio previsto: <strong className="font-mono">{formattedScheduledEta}</strong></span>
+          </div>
+        </div>
+      )}
+
       {/* Progress & Time Stats */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs">
@@ -148,7 +173,6 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
           <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{progressPercent}%</span>
         </div>
 
-        {/* Progress Bar */}
         <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2.5 overflow-hidden">
           <div 
             className="bg-gradient-to-r from-blue-600 to-indigo-600 h-2.5 rounded-full transition-all duration-500 ease-out"
@@ -168,9 +192,15 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
           <div className="p-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-2">
             <Cpu size={14} className="text-blue-500 shrink-0" />
             <div>
-              <span className="text-gray-500 block text-[10px]">Tiempo Estimado Restante:</span>
+              <span className="text-gray-500 block text-[10px]">{isScheduled ? 'Hora de Inicio:' : 'Tiempo Estimado Restante:'}</span>
               <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                {isCompleted ? '00:00 (Completado)' : `~${formatTime(etaSeconds)}`}
+                {isCompleted
+                  ? '00:00 (Completado)'
+                  : isScheduled && formattedScheduledEta
+                    ? formattedScheduledEta
+                    : isFailed || isRevoked
+                      ? '--:--'
+                      : `~${formatTime(etaSeconds)}`}
               </span>
             </div>
           </div>
@@ -219,12 +249,13 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {isCompleted 
                   ? 'No se registraron curvas de telemetría continuas en MLflow para este estudio.' 
-                  : 'Sincronizando con MLflow... Las curvas de pérdida y convergencia se mostrarán en vivo conforme concluyan las épocas de entrenamiento en el worker.'}
+                  : isScheduled
+                    ? 'El entrenamiento aún no ha comenzado porque está programado para ejecutarse más tarde.'
+                    : 'Sincronizando con MLflow... Las curvas de pérdida y convergencia se mostrarán en vivo conforme concluyan las épocas de entrenamiento en el worker.'}
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              {/* Box Loss Metric Card */}
               <div className="p-3 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700/70">
                 <div className="flex justify-between items-center mb-1 text-[11px]">
                   <span className="text-gray-500 font-medium">Error de Caja (box_loss)</span>
@@ -239,7 +270,6 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
                 <span className="text-[9px] text-gray-400 block text-right mt-1">Convergencia de localización</span>
               </div>
 
-              {/* Cls Loss Metric Card */}
               <div className="p-3 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700/70">
                 <div className="flex justify-between items-center mb-1 text-[11px]">
                   <span className="text-gray-500 font-medium">Error de Clase (cls_loss)</span>
@@ -254,7 +284,6 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
                 <span className="text-[9px] text-gray-400 block text-right mt-1">Separación de clases</span>
               </div>
 
-              {/* Recall Metric Card */}
               <div className="p-3 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700/70">
                 <div className="flex justify-between items-center mb-1 text-[11px]">
                   <span className="text-gray-500 font-medium">Capacidad Recall</span>
@@ -271,7 +300,6 @@ export const LiveTrainingTelemetry: React.FC<LiveTrainingTelemetryProps> = ({
                 <span className="text-[9px] text-gray-400 block text-right mt-1">Minimización de falsos negativos</span>
               </div>
 
-              {/* Fitness Metric Card */}
               <div className="p-3 bg-gray-50 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700/70">
                 <div className="flex justify-between items-center mb-1 text-[11px]">
                   <span className="text-gray-500 font-medium">Fitness Óptimo</span>
