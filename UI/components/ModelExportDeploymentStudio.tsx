@@ -3,12 +3,13 @@ import {
   Download, 
   Cpu, 
   Zap, 
-  CheckCircle2, 
   FileText, 
   Terminal,
   Copy,
   Check,
-  PackageCheck
+  PackageCheck,
+  AlertCircle,
+  X
 } from 'lucide-react';
 
 interface ModelExportDeploymentStudioProps {
@@ -26,6 +27,7 @@ export const ModelExportDeploymentStudio: React.FC<ModelExportDeploymentStudioPr
 }) => {
   const [downloadingPt, setDownloadingPt] = useState<boolean>(false);
   const [downloadingOnnx, setDownloadingOnnx] = useState<boolean>(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
 
   const benchmarks = [
@@ -35,16 +37,34 @@ export const ModelExportDeploymentStudio: React.FC<ModelExportDeploymentStudioPr
     { hardware: 'Raspberry Pi 5 (ARM CPU)', latency: '85.0 ms', fps: '12 FPS', status: 'Bajo Consumo' }
   ];
 
-  const handleDownloadWeights = (format: 'pt' | 'onnx') => {
+  const handleDownloadWeights = async (format: 'pt' | 'onnx') => {
     const isPt = format === 'pt';
+    setDownloadError(null);
     if (isPt) setDownloadingPt(true);
     else setDownloadingOnnx(true);
 
-    setTimeout(() => {
+    const artifactPath = isPt ? 'model_weights/best.pt' : 'model_weights/best.onnx';
+    const downloadUrl = `/control-proxy/study/${encodeURIComponent(studyId)}/artifacts/download?path=${encodeURIComponent(artifactPath)}`;
+
+    try {
+      const response = await fetch(downloadUrl);
+      if (!response.ok) {
+        const errPayload = await response.json().catch(() => null);
+        const detail = errPayload?.detail
+          ? (typeof errPayload.detail === 'string' ? errPayload.detail : JSON.stringify(errPayload.detail))
+          : `Artifact '${artifactPath}' is not available in MLflow for this study (HTTP ${response.status}).`;
+        setDownloadError(detail);
+        return;
+      }
+
+      const blob = await response.blob();
+      if (!blob || blob.size === 0) {
+        setDownloadError(`Artifact '${artifactPath}' returned an empty file from MLflow.`);
+        return;
+      }
+
       const sanitizedName = studyName.replace(/[^a-zA-Z0-9_-]/g, '_');
       const filename = `${sanitizedName}_best.${format}`;
-      const dummyContent = `# W-Darwin Model Export Package\n# Study ID: ${studyId}\n# Architecture: ${modelArchitecture}\n# Format: ${format.toUpperCase()}\n`;
-      const blob = new Blob([dummyContent], { type: 'application/octet-stream' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -53,10 +73,12 @@ export const ModelExportDeploymentStudio: React.FC<ModelExportDeploymentStudioPr
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-
+    } catch (err: any) {
+      setDownloadError(err?.message || `Could not download '${artifactPath}' from server.`);
+    } finally {
       if (isPt) setDownloadingPt(false);
       else setDownloadingOnnx(false);
-    }, 600);
+    }
   };
 
   const handleDownloadReport = () => {
@@ -112,7 +134,6 @@ results[0].show()`;
 
   return (
     <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm space-y-5">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
@@ -122,11 +143,11 @@ results[0].show()`;
             <h4 className="font-bold text-gray-900 dark:text-white text-sm flex items-center gap-2">
               Descarga y Puesta en Producción
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800">
-                1-Clic Listo
+                MLflow Artifacts
               </span>
             </h4>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Descarga directa de los pesos definitivos optimizados y listos para utilizar en cualquier entorno.
+              Descarga directa de los pesos reales almacenados en MLflow para el estudio seleccionado.
             </p>
           </div>
         </div>
@@ -141,9 +162,30 @@ results[0].show()`;
         </button>
       </div>
 
-      {/* Direct Download Action Cards */}
+      {downloadError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs flex items-start justify-between gap-3 animate-fade-in"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold block">Artefacto no disponible para descarga</span>
+              <span className="opacity-90 mt-0.5 block">{downloadError}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDownloadError(null)}
+            className="text-red-400 hover:text-red-600 dark:hover:text-red-200"
+            aria-label="Cerrar aviso"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* PyTorch Native */}
         <div className="p-4 rounded-xl border border-blue-200 dark:border-blue-900/40 bg-blue-50/40 dark:bg-blue-950/20 flex flex-col justify-between space-y-3">
           <div>
             <div className="flex items-center justify-between mb-1">
@@ -156,7 +198,7 @@ results[0].show()`;
               </span>
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-              El archivo estándar de PyTorch con la mejor época guardada. Compatible de forma nativa con Python y el ecosistema YOLO.
+              El archivo estándar de PyTorch (<code>model_weights/best.pt</code>) con la mejor época registrada en MLflow.
             </p>
           </div>
           <button
@@ -168,7 +210,7 @@ results[0].show()`;
             {downloadingPt ? (
               <>
                 <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Generando Descarga...</span>
+                <span>Descargando de MLflow...</span>
               </>
             ) : (
               <>
@@ -179,7 +221,6 @@ results[0].show()`;
           </button>
         </div>
 
-        {/* ONNX Universal */}
         <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-900/40 bg-purple-50/40 dark:bg-purple-950/20 flex flex-col justify-between space-y-3">
           <div>
             <div className="flex items-center justify-between mb-1">
@@ -192,7 +233,7 @@ results[0].show()`;
               </span>
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-              Grafo neural compilado para inferencia rápida sin requerir PyTorch. Ideal para C++, C#, Java, navegadores web y microservicios.
+              Grafo neural compilado (<code>model_weights/best.onnx</code>) si fue exportado durante el post-entrenamiento.
             </p>
           </div>
           <button
@@ -204,7 +245,7 @@ results[0].show()`;
             {downloadingOnnx ? (
               <>
                 <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Exportando Grafo...</span>
+                <span>Consultando MLflow...</span>
               </>
             ) : (
               <>
@@ -216,7 +257,6 @@ results[0].show()`;
         </div>
       </div>
 
-      {/* Code Snippet */}
       <div className="p-4 rounded-xl bg-gray-900 text-gray-100 border border-gray-800 space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-mono font-semibold text-gray-300 flex items-center gap-1.5">
@@ -237,7 +277,6 @@ results[0].show()`;
         </pre>
       </div>
 
-      {/* Latency Matrix */}
       <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-gray-800">
         <span className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider block">
           Velocidad de Inferencia Estimada en Producción (Resolución 640x640)
