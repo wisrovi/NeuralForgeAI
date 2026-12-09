@@ -4,6 +4,15 @@ from typing import Any, Optional
 from celery import Celery
 from celery.result import AsyncResult
 
+DEFAULT_SCANNABLE_QUEUES: tuple[str, ...] = (
+    "managers",
+    "gpus_high",
+    "gpus_medium",
+    "gpus_low",
+    "gpus",
+    "wyolo_gpu_queue",
+)
+
 
 class CeleryService:
     """Service wrapping Celery task orchestration and control inspection."""
@@ -29,7 +38,6 @@ class CeleryService:
         send_kwargs: dict[str, Any] = {"args": [config_data], "queue": "managers"}
         if eta:
             send_kwargs["eta"] = eta
-
         return self.app.send_task("tasks.manage_study", **send_kwargs)
 
     @staticmethod
@@ -37,11 +45,11 @@ class CeleryService:
         """Determines whether a Celery worker belongs to the thread-pool manager tier.
 
         Args:
-            worker_name: Celery worker node identifier (e.g. 'celery@neuralforge-manager-xyz').
+            worker_name: Celery worker node identifier.
             queues: Optional list of queue names consumed by the worker.
 
         Returns:
-            bool: True if the worker is a manager node where terminate=True is unsupported.
+            bool: True if the worker is a manager node where terminate=True/pull is unsupported.
         """
         if "NAS_Train_service" in worker_name or "neuralforge-manager" in worker_name:
             return True
@@ -50,11 +58,7 @@ class CeleryService:
         return False
 
     def get_invoker_destinations(self) -> list[str]:
-        """Identifies non-manager Celery invoker worker destinations safe for SIGKILL.
-
-        Excludes NAS_Train_service, neuralforge-manager pods, and any worker consuming
-        the 'managers' queue, which runs with '-P threads' and raises NotImplementedError
-        if TaskPool.kill_job is invoked via terminate=True.
+        """Identifies non-manager Celery invoker worker destinations safe for SIGKILL and pulls.
 
         Returns:
             list[str]: Non-manager invoker worker names.
@@ -77,14 +81,23 @@ class CeleryService:
                     continue
                 if worker_name not in destinations:
                     destinations.append(worker_name)
-
         return destinations
+
+    def get_scannable_queues(self) -> list[str]:
+        """Builds deduplicated queue list including shared queues and active private IP queues.
+
+        Returns:
+            list[str]: Ordered queue names to inspect for pending Redis tasks.
+        """
+        queues_to_scan: list[str] = list(DEFAULT_SCANNABLE_QUEUES)
+        for worker_queues in self.inspect_active_queues().values():
+            for q_name in worker_queues:
+                if q_name and q_name not in queues_to_scan:
+                    queues_to_scan.append(q_name)
+        return queues_to_scan
 
     def revoke_task(self, task_id: str, terminate_invokers: bool = True) -> None:
         """Safely revokes a Celery task without crashing thread-pool manager workers.
-
-        Sends a non-terminating revoke globally so queued/scheduled tasks are discarded
-        everywhere, and sends SIGKILL termination exclusively to non-manager invoker workers.
 
         Args:
             task_id: Task UUID string to revoke.
@@ -144,7 +157,7 @@ class CeleryService:
         return running
 
     def broadcast_docker_pull(self, image_name: str) -> tuple[int, int, dict[str, Any]]:
-        """Broadcasts force_docker_pull command to all worker nodes.
+        """Broadcasts force_docker_pull command exclusively to non-manager GPU invokers.
 
         Args:
             image_name: Docker image name with tag to pull.
@@ -152,9 +165,14 @@ class CeleryService:
         Returns:
             tuple[int, int, dict[str, Any]]: Success count, fail count, node responses.
         """
+        destinations = self.get_invoker_destinations()
+        if not destinations:
+            return 0, 0, {}
+
         responses = self.app.control.broadcast(
             "force_docker_pull",
             arguments={"image_name": image_name},
+            destination=destinations,
             reply=True,
             timeout=8.0,
         )
@@ -168,8 +186,7 @@ class CeleryService:
         for response in responses:
             for node, details in response.items():
                 if isinstance(details, dict):
-                    status = details.get("status", "unknown")
-                    if status == "success":
+                    if details.get("status", "unknown") == "success":
                         success_count += 1
                     else:
                         failed_count += 1
