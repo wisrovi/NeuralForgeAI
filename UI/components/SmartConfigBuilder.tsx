@@ -21,7 +21,7 @@ interface SmartConfigBuilderProps {
 
 export const SmartConfigBuilder: React.FC<SmartConfigBuilderProps> = ({
   onConfigFileGenerated,
-  selectedWorkerIp = '192.168.1.68'
+  selectedWorkerIp = ''
 }) => {
   const [activeTab, setActiveTab] = useState<'wizard' | 'raw'>('raw');
 
@@ -62,6 +62,7 @@ export const SmartConfigBuilder: React.FC<SmartConfigBuilderProps> = ({
       model = taskType === 'detect' ? 'yolo26m.pt' : taskType === 'segment' ? 'yolov8m-seg.pt' : 'yolo26m-cls.pt';
     }
 
+    const debugLine = selectedWorkerIp ? `  debug: "${selectedWorkerIp}"\n` : '';
     const yamlContent = `# Generado automáticamente por W-Darwin Ops Smart Studio
 model: "${model}"
 type: "yolo"
@@ -75,8 +76,7 @@ train:
   pretrained: true
 
 sweeper:
-  debug: "${selectedWorkerIp}"
-  study_name: "${studyName || 'modelo_entrenado'}"
+${debugLine}  study_name: "${studyName || 'modelo_entrenado'}"
   n_trials: ${nTrials}
   fitness: "${fitness}"
   algorithm: "optuna"
@@ -372,7 +372,7 @@ metadata:
           <input
             type="file"
             onChange={handleRawFileChange}
-            accept=".yaml,.yml,.json"
+            accept=".yaml,.yml"
             className="absolute inset-0 opacity-0 cursor-pointer"
           />
           <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -382,7 +382,7 @@ metadata:
             Arrastra tu archivo YAML o haz clic para seleccionarlo
           </h4>
           <p className="text-[11px] text-gray-500 dark:text-gray-400">
-            Admite archivos .yaml, .yml y .json de hasta 5MB.
+            Admite archivos .yaml y .yml de hasta 5MB.
           </p>
         </div>
       )}
