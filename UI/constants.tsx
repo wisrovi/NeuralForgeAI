@@ -40,8 +40,8 @@ const getEnv = (key: string, fallback: string) => {
 const defaultClusterHost = '192.168.10.252';
 const rawHost = typeof window !== 'undefined' ? window.location.hostname : defaultClusterHost;
 const currentHost = (rawHost === 'localhost' || rawHost === '127.0.0.1') ? defaultClusterHost : rawHost;
-const API_HOST = getEnv('VITE_API_HOST', currentHost);
-const CONTROL_HOST = getEnv('VITE_CONTROL_HOST', currentHost);
+export const API_HOST = getEnv('VITE_API_HOST', currentHost);
+export const CONTROL_HOST = getEnv('VITE_CONTROL_HOST', currentHost);
 
 const isBrowser = typeof window !== 'undefined';
 export const API_BASE = isBrowser ? '/control-proxy' : getEnv('VITE_API_URL', `http://${API_HOST}:23442`);
@@ -147,9 +147,11 @@ export const DEFAULT_PROJECTS: ProjectDefinition[] = [
   { id: 'p4', name: 'NexusFlow', description: 'Organizational Diagnostic System', createdAt: '2025-12-01' },
 ];
 
-const MLFLOW_TRACKING_URI = getEnv('VITE_MLFLOW_TRACKING_URI', `http://${CONTROL_HOST}:23435`);
-const REDIS_TRACKING_URL = getEnv('VITE_REDIS_TRACKING_URL', `http://${CONTROL_HOST}:23438`);
-const FILEBROWSER_URL = getEnv('VITE_FILEBROWSER_URL', `http://${CONTROL_HOST}:23443`);
+export const MLFLOW_TRACKING_URI = getEnv('VITE_MLFLOW_TRACKING_URI', `http://${CONTROL_HOST}:23435`);
+export const REDIS_TRACKING_URL = getEnv('VITE_REDIS_TRACKING_URL', `http://${CONTROL_HOST}:23438`);
+export const OPTUNA_DASHBOARD_URL = getEnv('VITE_OPTUNA_DASHBOARD_URL', `http://${CONTROL_HOST}:23443`);
+export const FLOWER_MONITOR_URL = getEnv('VITE_FLOWER_MONITOR_URL', `http://${CONTROL_HOST}:23441/`);
+export const FILEBROWSER_URL = getEnv('VITE_FILEBROWSER_URL', `http://${CONTROL_HOST}:23448/`);
 
 export const DEFAULT_MICROSERVICES: Microservice[] = [
   {
@@ -185,8 +187,8 @@ export const DEFAULT_MICROSERVICES: Microservice[] = [
   {
     id: 'training-monitor',
     name: 'Training Monitor',
-    description: 'Real-time loss curves and GPU utilization metrics',
-    url: `http://${CONTROL_HOST}:23444/`, 
+    description: 'Real-time Celery worker & Flower execution monitor',
+    url: FLOWER_MONITOR_URL,
     icon: <Activity size={20} />,
     minRole: 'admin'
   },
@@ -208,7 +210,7 @@ export const DEFAULT_MICROSERVICES: Microservice[] = [
     id: 'optuna',
     name: 'Optuna Dashboard',
     description: 'Hyperparameter optimization and study insights',
-    url: FILEBROWSER_URL,
+    url: OPTUNA_DASHBOARD_URL,
     icon: <Database size={20} />,
   },  
   {
