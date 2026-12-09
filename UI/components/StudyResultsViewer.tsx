@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import VisualXaiStudio from './VisualXaiStudio';
 import ModelExportDeploymentStudio from './ModelExportDeploymentStudio';
+import { MLFLOW_TRACKING_URI } from '../constants';
 
 interface StudyResultsViewerProps {
   studyId: string;
@@ -37,8 +38,9 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
   result,
   config,
   errorData,
-  mlflowBaseUrl = 'http://192.168.10.252:23435'
+  mlflowBaseUrl = MLFLOW_TRACKING_URI
 }) => {
+  const cleanMlflowBase = (mlflowBaseUrl || MLFLOW_TRACKING_URI).replace(/\/$/, '');
   const [showRawJson, setShowRawJson] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'executive' | 'technical' | 'xai' | 'export'>('executive');
 
@@ -82,7 +84,7 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
     }
 
     const isBrowser = typeof window !== 'undefined';
-    const mlflowApiBase = isBrowser ? '/mlflow-proxy' : mlflowBaseUrl;
+    const mlflowApiBase = isBrowser ? '/mlflow-proxy' : cleanMlflowBase;
 
     fetch(`${mlflowApiBase}/api/2.0/mlflow/experiments/get-by-name?experiment_name=${encodeURIComponent(studyName)}`)
       .then(res => res.ok ? res.json() : null)
@@ -94,15 +96,15 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
       .catch(() => {});
 
     return () => { isCancelled = true; };
-  }, [studyName, mlflowBaseUrl]);
+  }, [studyName, cleanMlflowBase]);
 
   // Deep-link to MLflow experiment / run
   const mlflowDeepLink = resultsData?.mlflow_url || 
     (resolvedExperimentId && resultsData?.mlflow_run_id
-      ? `${mlflowBaseUrl}/#/experiments/${resolvedExperimentId}/runs/${resultsData.mlflow_run_id}`
+      ? `${cleanMlflowBase}/#/experiments/${resolvedExperimentId}/runs/${resultsData.mlflow_run_id}`
       : (resolvedExperimentId
-        ? `${mlflowBaseUrl}/#/experiments/${resolvedExperimentId}`
-        : `${mlflowBaseUrl}/`));
+        ? `${cleanMlflowBase}/#/experiments/${resolvedExperimentId}`
+        : `${cleanMlflowBase}/`));
 
   // Friendly Interpretation Tier
   let tierLabel = 'En Evaluación';
@@ -402,7 +404,7 @@ Detalles de la Configuración:
             studyName={studyName}
             resultsData={resultsData}
             config={config}
-            mlflowBaseUrl={mlflowBaseUrl}
+            mlflowBaseUrl={cleanMlflowBase}
           />
         </div>
       )}
