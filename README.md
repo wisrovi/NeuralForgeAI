@@ -120,6 +120,8 @@ If you use this project in academic research, you are required to cite this repo
 
 
 ## Changelog
+- **UI v2.3.4 (2026-12-11)**:
+  - **Advanced Smoke Test (Flame Mode) Dataset Path Fix (`UI/components/LaunchTrainingView.tsx`):** Updated `component_detection.yaml` dataset path from `/examples/Deteksi komponen elektronik.v1i.yolov8/data.yaml` to `/examples/Deteksi_komponen_elektronik.v1i/data.yaml` matching the executor container `/examples` mount.
 - **v1.6.1**:
   - **Safe Celery Revocation & 7-Day Study Cancellation:** Prevented `TaskPool.kill_job` crashes on thread-pool managers, added 7-day Redis study cancellation persistence, and added active GPU trial revocation.
   - **Public Queue Routing Guard:** Stripped residual `debug` and `target_worker_queue` fields when `mode="public"` is requested.
