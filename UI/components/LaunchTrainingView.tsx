@@ -515,7 +515,7 @@ metadata:
 type: yolo
 train:
   batch: -1
-  data: "/examples/Deteksi komponen elektronik.v1i.yolov8/data.yaml"
+  data: "/examples/Deteksi_komponen_elektronik.v1i/data.yaml"
   epochs: 2
   imgsz: 640
   plots: true
