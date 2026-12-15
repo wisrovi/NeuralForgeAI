@@ -21,34 +21,8 @@ const SplashScreen: React.FC = () => {
         <div className="relative mb-8">
           <div className="absolute inset-0 bg-blue-500 blur-3xl opacity-30 rounded-full animate-pulse-slow"></div>
           
-          <div className="relative w-32 h-32 flex items-center justify-center">
-             {/* DNA Helix / Network SVG */}
-             <svg viewBox="0 0 100 100" className="w-full h-full text-blue-500 animate-float drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]">
-               <defs>
-                 <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-                   <stop offset="0%" style={{stopColor:'#60A5FA', stopOpacity:1}} />
-                   <stop offset="100%" style={{stopColor:'#4F46E5', stopOpacity:1}} />
-                 </linearGradient>
-               </defs>
-               
-               {/* Left Strand */}
-               <path d="M30 10 Q 70 30 30 50 Q 70 70 30 90" fill="none" stroke="url(#grad1)" strokeWidth="4" strokeLinecap="round" />
-               
-               {/* Right Strand */}
-               <path d="M70 10 Q 30 30 70 50 Q 30 70 70 90" fill="none" stroke="url(#grad1)" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
-               
-               {/* Rungs */}
-               <line x1="30" y1="10" x2="70" y2="10" stroke="#60A5FA" strokeWidth="2" strokeDasharray="4 4" />
-               <line x1="50" y1="30" x2="50" y2="30" stroke="#60A5FA" strokeWidth="6" strokeLinecap="round" />
-               <line x1="30" y1="50" x2="70" y2="50" stroke="#60A5FA" strokeWidth="2" strokeDasharray="4 4" />
-               <line x1="50" y1="70" x2="50" y2="70" stroke="#60A5FA" strokeWidth="6" strokeLinecap="round" />
-               <line x1="30" y1="90" x2="70" y2="90" stroke="#60A5FA" strokeWidth="2" strokeDasharray="4 4" />
-               
-               {/* Particles */}
-               <circle cx="30" cy="10" r="3" fill="#fff" />
-               <circle cx="70" cy="50" r="3" fill="#fff" />
-               <circle cx="30" cy="90" r="3" fill="#fff" />
-             </svg>
+          <div className="relative w-32 h-32 flex items-center justify-center rounded-2xl overflow-hidden shadow-[0_0_25px_rgba(0,242,254,0.35)] border border-cyan-400/30 bg-slate-950">
+            <img src="/media/icono-animado.gif" alt="NeuralForge AI" className="w-full h-full object-contain" />
           </div>
         </div>
 
