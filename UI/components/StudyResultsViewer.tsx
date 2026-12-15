@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import VisualXaiStudio from './VisualXaiStudio';
 import ModelExportDeploymentStudio from './ModelExportDeploymentStudio';
+import { TechnicalExpertView } from './TechnicalExpertView';
 import { MLFLOW_TRACKING_URI } from '../constants';
 
 interface StudyResultsViewerProps {
@@ -42,7 +43,15 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
 }) => {
   const cleanMlflowBase = (mlflowBaseUrl || MLFLOW_TRACKING_URI).replace(/\/$/, '');
   const [showRawJson, setShowRawJson] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'executive' | 'technical' | 'xai' | 'export'>('executive');
+  const [activeTab, setActiveTab] = useState<'executive' | 'technical' | 'xai' | 'report' | 'export'>('executive');
+  const [reportArtifacts, setReportArtifacts] = useState<{
+    pdf?: string;
+    docx?: string;
+    html?: string;
+    yaml?: string;
+  }>({});
+  const [reportLoading, setReportLoading] = useState<boolean>(false);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
 
   // Priority: 1. Current run metrics (resultsData), 2. Fallback to task result
   const rawAccuracy = resultsData?.accuracy !== undefined && resultsData?.accuracy !== null && !isNaN(Number(resultsData.accuracy))
@@ -97,6 +106,66 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
 
     return () => { isCancelled = true; };
   }, [studyName, cleanMlflowBase]);
+
+  // Fetch PDF artifact as inline application/pdf Blob URL so MLflow's attachment header never blocks iframe rendering
+  useEffect(() => {
+    const runId = resultsData?.mlflow_run_id;
+    const pdfPath = reportArtifacts.pdf;
+    if (!runId || !pdfPath) {
+      setPdfBlobUrl(null);
+      return;
+    }
+    let isCancelled = false;
+    let createdUrl: string | null = null;
+    const artifactUrl = `/mlflow-proxy/get-artifact?path=${encodeURIComponent(pdfPath)}&run_uuid=${encodeURIComponent(runId)}`;
+    fetch(artifactUrl)
+      .then(res => (res.ok ? res.arrayBuffer() : null))
+      .then(buf => {
+        if (isCancelled || !buf) return;
+        const blob = new Blob([buf], { type: 'application/pdf' });
+        createdUrl = URL.createObjectURL(blob);
+        setPdfBlobUrl(createdUrl);
+      })
+      .catch(() => {
+        if (!isCancelled) setPdfBlobUrl(null);
+      });
+    return () => {
+      isCancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [reportArtifacts.pdf, resultsData?.mlflow_run_id]);
+
+  // Discover generated report artifacts (PDF, DOCX, HTML, config_train.yaml) in extras/report
+  useEffect(() => {
+    const runId = resultsData?.mlflow_run_id;
+    if (!runId) {
+      setReportArtifacts({});
+      return;
+    }
+    let isCancelled = false;
+    const isBrowser = typeof window !== 'undefined';
+    const mlflowApiBase = isBrowser ? '/mlflow-proxy' : cleanMlflowBase;
+    setReportLoading(true);
+    fetch(`${mlflowApiBase}/api/2.0/mlflow/artifacts/list?run_id=${encodeURIComponent(runId)}&path=extras/report`)
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (isCancelled || !data?.files) return;
+        const next: { pdf?: string; docx?: string; html?: string; yaml?: string } = {};
+        for (const f of data.files) {
+          const p: string = f.path || '';
+          if (p.endsWith('.pdf')) next.pdf = p;
+          else if (p.endsWith('.docx')) next.docx = p;
+          else if (p.endsWith('.html')) next.html = p;
+          else if (p.endsWith('.yaml') || p.endsWith('.yml')) next.yaml = p;
+        }
+        setReportArtifacts(next);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!isCancelled) setReportLoading(false);
+      });
+    return () => { isCancelled = true; };
+  }, [resultsData?.mlflow_run_id, cleanMlflowBase]);
 
   // Deep-link to MLflow experiment / run
   const mlflowDeepLink = resultsData?.mlflow_url || 
@@ -207,6 +276,18 @@ Detalles de la Configuración:
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('report')}
+            className={`px-3 py-1 text-xs font-semibold rounded-md transition-all flex items-center gap-1 ${
+              activeTab === 'report'
+                ? 'bg-white dark:bg-gray-900 text-cyan-600 dark:text-cyan-400 shadow-sm'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+            }`}
+          >
+            <FileText size={12} />
+            Informe (PDF)
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('export')}
             className={`px-3 py-1 text-xs font-semibold rounded-md transition-all flex items-center gap-1 ${
               activeTab === 'export'
@@ -305,94 +386,13 @@ Detalles de la Configuración:
 
       {/* TECHNICAL VIEW (For ML Engineers, Researchers) */}
       {activeTab === 'technical' && (
-        <div className="space-y-4 animate-fade-in text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Raw Results Hash */}
-            <div className="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                  <BarChart2 size={14} className="text-blue-500" />
-                  Métricas Crudas (Redis / MLflow)
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] text-gray-400">fitness: {config?.sweeper?.fitness || 'metrics/mAP50-95(B)'}</span>
-                  <a
-                    href={mlflowDeepLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold ml-2"
-                  >
-                    <ExternalLink size={12} />
-                    Ver Run en MLflow
-                  </a>
-                </div>
-              </div>
-              <pre className="font-mono text-xs text-blue-700 dark:text-blue-300 bg-white dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800 overflow-x-auto">
-                {JSON.stringify(resultsData, null, 2)}
-              </pre>
-              <div className="mt-2.5 pt-2 border-t border-gray-200/60 dark:border-gray-700/60 text-[11px] text-gray-500 dark:text-gray-400 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span>Métrica del Trial Actual ({config?.sweeper?.fitness || 'fitness'}):</span>
-                  <span className="font-mono font-bold text-gray-900 dark:text-gray-200">
-                    {resultsData?.accuracy !== undefined ? `${(resultsData.accuracy * 100).toFixed(2)}% (${resultsData.accuracy})` : 'N/A'}
-                  </span>
-                </div>
-                {result?.best_value !== undefined && (
-                  <div className="flex justify-between items-center text-emerald-600 dark:text-emerald-400">
-                    <span>Mejor Valor Histórico Optuna (Estudio Global):</span>
-                    <span className="font-mono font-bold">
-                      {(result.best_value * 100).toFixed(2)}% ({result.best_value})
-                    </span>
-                  </div>
-                )}
-                <p className="text-[10px] text-gray-400 mt-1 leading-normal">
-                  💡 <strong>Interpretación:</strong> El worker registra en Redis la clave <code>accuracy</code> como el valor escalar del objetivo (<code>{config?.sweeper?.fitness || 'fitness'}</code>). En un entrenamiento de solo {config?.train?.epochs || 5} épocas para un dataset de alta resolución, un {resultsData?.accuracy !== undefined ? `${(resultsData.accuracy * 100).toFixed(1)}%` : '0.5%'} refleja el arranque temprano de convergencia.
-                </p>
-              </div>
-            </div>
-
-            {/* Configuration Summary */}
-            <div className="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                  <Code size={14} className="text-indigo-500" />
-                  Hiperparámetros Efectivos
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowRawJson(!showRawJson)}
-                  className="text-xs text-blue-500 hover:underline flex items-center gap-1"
-                >
-                  {showRawJson ? 'Ver Resumen' : 'Ver JSON Completo'}
-                </button>
-              </div>
-
-              {showRawJson ? (
-                <pre className="font-mono text-[11px] text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800 overflow-x-auto max-h-48">
-                  {JSON.stringify(config, null, 2)}
-                </pre>
-              ) : (
-                <div className="space-y-1.5 text-[11px]">
-                  <div className="flex justify-between py-1 border-b border-gray-200/60 dark:border-gray-700/60">
-                    <span className="text-gray-500">Optimizador:</span>
-                    <span className="font-mono font-semibold">{config?.train?.optimizer || 'Auto (SGD/AdamW)'}</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-gray-200/60 dark:border-gray-700/60">
-                    <span className="text-gray-500">Tasa de Aprendizaje (lr0):</span>
-                    <span className="font-mono font-semibold">{config?.train?.lr0 || '0.01'}</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-gray-200/60 dark:border-gray-700/60">
-                    <span className="text-gray-500">Batch Size:</span>
-                    <span className="font-mono font-semibold">{config?.train?.batch || 'AutoBatch (fracción GPU)'}</span>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-gray-500">Algoritmo Sweeper:</span>
-                    <span className="font-mono font-semibold">{config?.sweeper?.algorithm || 'Optuna TPESampler'}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+        <div className="animate-fade-in text-xs">
+          <TechnicalExpertView
+            resultsData={resultsData}
+            config={config}
+            result={result}
+            mlflowDeepLink={mlflowDeepLink}
+          />
         </div>
       )}
 
@@ -406,6 +406,88 @@ Detalles de la Configuración:
             config={config}
             mlflowBaseUrl={cleanMlflowBase}
           />
+        </div>
+      )}
+
+      {/* REPORT TAB (PDF + Word + HTML + Suggested config_train.yaml) */}
+      {activeTab === 'report' && (
+        <div className="space-y-4 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+            <div>
+              <h4 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <FileText size={16} className="text-cyan-500" />
+                Informe Técnico y Siguiente Configuración ({studyName})
+              </h4>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Artefactos generados automáticamente en <code>extras/report/</code> dentro de MLflow.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {reportArtifacts.pdf && resultsData?.mlflow_run_id && (
+                <a
+                  href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(reportArtifacts.pdf)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`}
+                  download={`${studyName}_report.pdf`}
+                  className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors"
+                >
+                  <Download size={13} />
+                  PDF
+                </a>
+              )}
+              {reportArtifacts.docx && resultsData?.mlflow_run_id && (
+                <a
+                  href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(reportArtifacts.docx)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`}
+                  download={`${studyName}_report.docx`}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors"
+                >
+                  <Download size={13} />
+                  Word (.docx)
+                </a>
+              )}
+              {reportArtifacts.html && resultsData?.mlflow_run_id && (
+                <a
+                  href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(reportArtifacts.html)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors"
+                >
+                  <ExternalLink size={13} />
+                  HTML
+                </a>
+              )}
+              {reportArtifacts.yaml && resultsData?.mlflow_run_id && (
+                <a
+                  href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(reportArtifacts.yaml)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`}
+                  download="config_train.yaml"
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors"
+                >
+                  <Code size={13} />
+                  config_train.yaml
+                </a>
+              )}
+            </div>
+          </div>
+
+          {reportLoading || (reportArtifacts.pdf && !pdfBlobUrl) ? (
+            <div className="p-8 text-center text-xs text-gray-500 dark:text-gray-400">
+              Cargando y renderizando informe PDF desde MLflow...
+            </div>
+          ) : pdfBlobUrl ? (
+            <iframe
+              src={pdfBlobUrl}
+              title={`Informe PDF - ${studyName}`}
+              className="w-full h-[780px] rounded-xl border border-gray-200 dark:border-gray-700 bg-white"
+            />
+          ) : (
+            <div className="p-8 text-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700 space-y-2">
+              <FileText size={28} className="mx-auto text-gray-400" />
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+                Informe PDF aún no disponible en <code>extras/report/</code>
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Se genera automáticamente al finalizar el análisis post-entrenamiento en los estudios nuevos.
+              </p>
+            </div>
+          )}
         </div>
       )}
 
