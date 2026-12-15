@@ -1,0 +1,9 @@
+Uso	Nombre	Código HEX	RGB
+Títulos principales y texto fuerte	Midnight Navy	#0F172A	rgb(15, 23, 42)
+Acento primario (Degradado inicio)	Electric Cyan	#00F2FE	rgb(0, 242, 254)
+Acento medio (Enlaces / Subtítulos)	Cobalt Blue	#3B82F6	rgb(59, 130, 246)
+Acento secundario (Degradado fin)	Indigo Pulse	#6366F1	rgb(99, 102, 241)
+Texto de párrafo (Cuerpo)	Slate Dark	#334155	rgb(51, 65, 85)
+Texto secundario / Pies de página	Slate Muted	#64748B	rgb(100, 116, 139)
+Fondo claro (Documentos / Slides)	Soft Ice White	#F8FAFC	rgb(248, 250, 252)
+Fondo oscuro (UI Web / GitHub)	Deep Obsidian	#020617	rgb(2, 6, 23)
