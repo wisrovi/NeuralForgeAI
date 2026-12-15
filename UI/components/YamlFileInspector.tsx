@@ -256,7 +256,7 @@ export const YamlFileInspector: React.FC<YamlFileInspectorProps> = ({
             ))}
           </ul>
           <div className="pt-2 border-t border-red-200 dark:border-red-900/40 text-[11px] text-red-500 dark:text-red-400">
-            💡 <strong>Solución rápida:</strong> Puedes hacer clic en <em>"Reemplazar archivo"</em> y usar el <strong>Asistente Guiado (W-Darwin Studio)</strong> para generar una configuración garantizada con 1 clic.
+            💡 <strong>Solución rápida:</strong> Puedes hacer clic en <em>"Reemplazar archivo"</em> y usar el <strong>Asistente Guiado (NeuralForge AI Studio)</strong> para generar una configuración garantizada con 1 clic.
           </div>
         </div>
       )}
