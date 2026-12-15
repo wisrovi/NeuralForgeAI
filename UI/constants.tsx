@@ -250,51 +250,57 @@ export const DEVELOPER_PROFILE = {
 export const PRESENTATION_SLIDES = [
   {
     title: "Welcome to NeuralForge AI",
-    subtitle: "The Next Generation of AI Training Orchestration",
-    content: "NeuralForge AI is a centralized command center designed to orchestrate complex YOLO model training across distributed GPU clusters. It bridges the gap between raw compute power and intelligent model evolution.",
+    subtitle: "Enterprise Distributed Vision Training Platform",
+    content: "NeuralForge AI is a centralized command center engineered to orchestrate YOLO object detection, segmentation, and classification across distributed Kubernetes GPU clusters—bridging raw compute power with automated R&D intelligence.",
     icon: "logo"
   },
   {
-    title: "System Architecture",
-    subtitle: "Centralized Brain, Distributed Muscle",
-    content: "A Hub-and-Spoke architecture where the central NeuralForge AI server dispatches training jobs to remote worker nodes. It ensures data consistency and unified monitoring across the entire training fleet.",
-    icon: "server"
+    title: "Decoupled Microservices Architecture",
+    subtitle: "Centralized Brain, Distributed GPU Muscle",
+    content: "A Kubernetes-native Hub-and-Spoke architecture separating the NeuralForge AI control plane from ephemeral GPU worker pods. Every pipeline stage is validated under WPipe QA standards with deterministic state tracking.",
+    icon: "architecture"
   },
   {
-    title: "YOLO Integration",
-    subtitle: "Advanced Object Detection Pipelines",
-    content: "Native support for YOLOv8 and YOLOv11 architectures. The system handles dataset formatting, anchor box calculation, and automated validation inference pipelines seamlessly.",
+    title: "100% Air-Gapped Security",
+    subtitle: "Zero-Internet NetworkPolicy Sovereignty",
+    content: "Every NeuralForge AI pod runs under strict Kubernetes NetworkPolicy egress isolation: zero outbound internet access, pre-cached base weights, and 100% on-premise data sovereignty for industrial and defense environments.",
+    icon: "shield"
+  },
+  {
+    title: "Offline Local VLM & Quantitative XAI",
+    subtitle: "Interactive Eigen-CAM + Local Ollama Vision",
+    content: "Inspect model focus in real time with an interactive Original-vs-Heatmap comparison slider, Deletion/Insertion AUC metrics, and an offline local Vision-Language Model (Ollama) that explains every heatmap without cloud APIs.",
+    icon: "sparkles"
+  },
+  {
+    title: "Automated Engineering Reports",
+    subtitle: "Word, Rendered PDF, HTML & Next-Run YAML",
+    content: "Every completed training automatically compiles an executive Word (.docx) & PDF report with VLM chart interpretations, 10 R&D evaluation appendices (adversarial, robustness, uncertainty, bootstrap, complexity), and a ready-to-run config_train.yaml.",
+    icon: "filetext"
+  },
+  {
+    title: "YOLO Multi-Task & Pre-Train Audit",
+    subtitle: "Detection, Segmentation & Classification",
+    content: "Native support for YOLOv8/YOLO26 architectures with automated pre-train data quality auditing (corrupt images, sub-64px resolution, and SHA-1 cross-split duplicate detection) before allocating GPU hours.",
     icon: "eye"
   },
   {
-    title: "Genetic Algorithms",
-    subtitle: "Evolutionary Hyperparameter Optimization",
-    content: "NeuralForge AI doesn't just train; it evolves. By applying genetic algorithms (mutation, crossover, selection), the system automatically discovers the optimal hyperparameters for your specific dataset.",
+    title: "Optuna & Genetic Optimization",
+    subtitle: "Evolutionary Hyperparameter Tuning",
+    content: "NeuralForge AI doesn't just train; it evolves. Optuna pruning and evolutionary sweeps automatically discover optimal hyperparameters across concurrent GPU trials.",
     icon: "dna"
   },
   {
-    title: "Ray Tune or Optuna & Scalability",
-    subtitle: "Massive Parallelism",
-    content: "Leveraging Ray Tune for scalable hyperparameter tuning. The system can run hundreds of concurrent trials, efficiently pruning underperforming models to save GPU hours.",
-    icon: "zap"
-  },
-  {
-    title: "Data Backbone",
-    subtitle: "MinIO & Redis",
-    content: "Built on a rock-solid foundation. MinIO handles high-performance object storage for massive datasets and model weights, while Redis acts as the high-speed broker for job queues and real-time state management.",
+    title: "Data & Experiment Backbone",
+    subtitle: "MinIO S3, MLflow & Redis Queues",
+    content: "Built on a rock-solid foundation: MinIO object storage for datasets and artifacts, MLflow for full lifecycle experiment tracking and integrated PDF/XAI viewing, and Redis for resilient priority job queues.",
     icon: "database"
   },
   {
-    title: "MLflow Tracking",
-    subtitle: "Full Lifecycle Visibility",
-    content: "Every experiment, every metric, and every artifact is automatically logged to MLflow. Compare loss curves, visualize confusion matrices, and rollback to any previous model version instantly.",
-    icon: "activity"
-  },
-  {
-    title: "Task Queue System",
-    subtitle: "Robust Job Scheduling",
-    content: "An intelligent priority queue system that handles job preemption, retries on failure, and load balancing across available GPU resources to ensure maximum cluster utilization.",
-    icon: "layers"
+    title: "Cluster Control & Self-Healing",
+    subtitle: "Auto-DiskPause & Eviction Recovery",
+    content: "Dedicated Mission Control dashboard with live GPU/CPU telemetry, automatic DiskPressure protection, Kubernetes Pod eviction requeueing, and one-click Flame/Smoke diagnostics.",
+    icon: "server"
   },
   {
     title: "API-First Design",
