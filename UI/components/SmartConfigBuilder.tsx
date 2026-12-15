@@ -63,7 +63,7 @@ export const SmartConfigBuilder: React.FC<SmartConfigBuilderProps> = ({
     }
 
     const debugLine = selectedWorkerIp ? `  debug: "${selectedWorkerIp}"\n` : '';
-    const yamlContent = `# Generado automáticamente por W-Darwin Ops Smart Studio
+    const yamlContent = `# Generado automáticamente por NeuralForge AI Smart Studio
 model: "${model}"
 type: "yolo"
 style: "${taskType}"
@@ -83,8 +83,8 @@ ${debugLine}  study_name: "${studyName || 'modelo_entrenado'}"
   direction: "maximize"
 
 metadata:
-  content: "Entrenamiento generado desde el asistente inteligente de W-Darwin Ops."
-  author: "Usuario W-Darwin"
+  content: "Entrenamiento generado desde el asistente inteligente de NeuralForge AI."
+  author: "Usuario NeuralForge AI"
 `;
 
     const generatedFile = new File([yamlContent], `${studyName || 'config'}.yaml`, { type: 'text/yaml' });
