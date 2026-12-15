@@ -1,21 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { X, ChevronLeft, ChevronRight, Monitor, Cpu, Database, Activity, Server, Brain, Layers, Eye, GitBranch, Zap, User, Linkedin } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Monitor, Cpu, Database, Activity, Server, Brain, Layers, Eye, GitBranch, Zap, User, Linkedin, ShieldCheck, FileText, Sparkles } from 'lucide-react';
 import { PRESENTATION_SLIDES, DEVELOPER_PROFILE } from '../constants';
 
 interface PresentationModeProps {
   onClose: () => void;
 }
 
-// Map string icon names to Lucide components
+// Map string icon names to Lucide components or NeuralForge AI brand media
 const IconMap: Record<string, React.ReactNode> = {
-  logo: <Brain size={80} />,
+  logo: <img src="/media/icono-transparente.png" alt="NeuralForge AI" className="w-40 h-40 object-contain drop-shadow-2xl" />,
+  architecture: <img src="/media/diagrama-arquitectura.jpeg" alt="Architecture" className="w-full h-full object-cover rounded-3xl" />,
   server: <Server size={80} />,
   eye: <Eye size={80} />,
-  dna: <Activity size={80} />, // Genetic algo metaphor
+  dna: <Activity size={80} />,
   zap: <Zap size={80} />,
   database: <Database size={80} />,
   activity: <GitBranch size={80} />,
   layers: <Layers size={80} />,
+  shield: <ShieldCheck size={80} className="text-emerald-400" />,
+  filetext: <FileText size={80} className="text-cyan-400" />,
+  sparkles: <Sparkles size={80} className="text-indigo-400" />,
   code: <Monitor size={80} />
 };
 
