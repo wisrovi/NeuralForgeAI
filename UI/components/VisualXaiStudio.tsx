@@ -45,7 +45,7 @@ export const VisualXaiStudio: React.FC<VisualXaiStudioProps> = ({
   mlflowBaseUrl = MLFLOW_TRACKING_URI
 }) => {
   const [sliderPosition, setSliderPosition] = useState<number>(50);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const isDraggingRef = useRef<boolean>(false);
   const [selectedSampleIndex, setSelectedSampleIndex] = useState<number>(0);
   const [showBoundingBox, setShowBoundingBox] = useState<boolean>(false);
   const [heatmapIntensity, setHeatmapIntensity] = useState<number>(85);
@@ -447,31 +447,31 @@ export const VisualXaiStudio: React.FC<VisualXaiStudioProps> = ({
     setSliderPosition(percent);
   }, []);
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    setIsDragging(true);
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    isDraggingRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if pointer capture is unavailable (e.g. synthetic events)
+    }
     handlePointerMove(e.clientX);
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
+  const handlePointerMoveEvent = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
     handlePointerMove(e.clientX);
   };
 
-  const handleMouseUp = () => setIsDragging(false);
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length > 0) {
-      setIsDragging(true);
-      handlePointerMove(e.touches[0].clientX);
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    isDraggingRef.current = false;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
     }
   };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDragging || e.touches.length === 0) return;
-    handlePointerMove(e.touches[0].clientX);
-  };
-
-  const handleTouchEnd = () => setIsDragging(false);
 
   // Custom User Image Upload
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -634,14 +634,11 @@ export const VisualXaiStudio: React.FC<VisualXaiStudioProps> = ({
         <div className="lg:col-span-8 space-y-3">
           <div
             ref={containerRef}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-gray-300 dark:border-gray-700 bg-black select-none cursor-ew-resize shadow-md"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMoveEvent}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-gray-300 dark:border-gray-700 bg-black select-none touch-none cursor-ew-resize shadow-md"
           >
             {/* LAYER 1: BASE IMAGE (100% Clean Original Image or Ground Truth) */}
             <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-black">
