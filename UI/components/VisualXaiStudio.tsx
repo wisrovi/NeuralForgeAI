@@ -665,23 +665,26 @@ export const VisualXaiStudio: React.FC<VisualXaiStudioProps> = ({
                 </div>
               )}
 
-              {/* Label Tag Left Bottom */}
-              <div className="absolute bottom-3 left-3 bg-black/80 backdrop-blur-md text-white text-[11px] font-mono px-2.5 py-1 rounded-md border border-white/20 pointer-events-none flex items-center gap-1.5 shadow">
-                <span>{isValBatch ? '📋 Ground Truth (16 Imágenes - Etiquetas Reales)' : '📸 Fotografía Original (100% Limpia Sin Mapa de Calor)'}</span>
+              {/* Label Tag Left Bottom (clipped to left side of slider so it never overlaps right label) */}
+              <div
+                className="absolute bottom-3 left-3 bg-black/80 backdrop-blur-md text-white text-[11px] font-mono px-2.5 py-1 rounded-md border border-white/20 pointer-events-none flex items-center gap-1.5 shadow"
+                style={{ maxWidth: 'calc(100% - 24px)' }}
+              >
+                <span>{isValBatch ? '📋 Ground Truth (Etiquetas Reales)' : '📸 Original (Limpia)'}</span>
               </div>
             </div>
 
             {/* LAYER 2: OVERLAY (Predictions or Heatmap Layer clipped by slider) */}
             <div
-              className="absolute inset-0 w-full h-full pointer-events-none"
+              className="absolute inset-0 w-full h-full pointer-events-none bg-black"
               style={{
                 clipPath: `inset(0 0 0 ${sliderPosition}%)`
               }}
             >
               {/* Image underneath so geometry is 100% aligned */}
-              <div 
+              <div
                 className="absolute inset-0 w-full h-full flex items-center justify-center bg-black transition-opacity"
-                style={{ opacity: isValBatch ? 1 : heatmapIntensity / 100 }}
+                style={{ opacity: isValBatch ? 1 : Math.max(0.15, heatmapIntensity / 100) }}
               >
                 <img
                   src={rightImageSrc}
@@ -741,19 +744,34 @@ export const VisualXaiStudio: React.FC<VisualXaiStudioProps> = ({
             </div>
           </div>
 
-          {/* Under-canvas instruction and colormap legend */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-[11px]">
-              <span>◀ Arrastra sobre la imagen para comparar el antes y después ▶</span>
+          {/* Explicit Range Slider Bar + Under-canvas instruction and colormap legend */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 bg-gray-50 dark:bg-gray-800/70 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700">
+              <span className="text-[11px] font-mono text-gray-600 dark:text-gray-300 whitespace-nowrap">Original</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={sliderPosition}
+                onChange={(e) => setSliderPosition(Number(e.target.value))}
+                aria-label="Deslizador comparación Original vs Mapa de Calor XAI"
+                className="w-full accent-blue-600 cursor-pointer h-1.5"
+              />
+              <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 whitespace-nowrap">Mapa de Calor ({sliderPosition}%)</span>
             </div>
-
-            {!isValBatch && (
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] text-gray-400 font-mono">Fondo (Inactivo)</span>
-                <div className="w-28 h-3 rounded-full bg-gradient-to-r from-blue-600 via-emerald-400 via-yellow-400 to-red-600 border border-gray-300 dark:border-gray-700 shadow-inner" />
-                <span className="text-[10px] text-red-500 font-bold font-mono">Foco Activación</span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-[11px]">
+                <span>◀ Arrastra sobre la imagen o usa la barra para comparar ▶</span>
               </div>
-            )}
+
+              {!isValBatch && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-gray-400 font-mono">Fondo (Inactivo)</span>
+                  <div className="w-28 h-3 rounded-full bg-gradient-to-r from-blue-600 via-emerald-400 via-yellow-400 to-red-600 border border-gray-300 dark:border-gray-700 shadow-inner" />
+                  <span className="text-[10px] text-red-500 font-bold font-mono">Foco Activación</span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
