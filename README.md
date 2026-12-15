@@ -120,6 +120,9 @@ If you use this project in academic research, you are required to cite this repo
 
 
 ## Changelog
+- **UI v2.3.5 (2026-12-15)**:
+  - **XAI Comparison Slider Fix (`UI/components/VisualXaiStudio.tsx`):** Replaced async `useState` mouse drag tracking with synchronous `useRef` + `PointerEvents` (`setPointerCapture` + `touch-none`) so dragging the Eigen-CAM comparison slider updates `clipPath` (`0%`–`100%`) smoothly in real time.
+  - **Unified Branding (`NeuralForge AI`):** Standardized `APP_NAME`, document title, presentation slides, and Smart Studio labels from `WDarwin Ops` / `W-Darwin` to `NeuralForge AI`.
 - **UI v2.3.4 (2026-12-11)**:
   - **Advanced Smoke Test (Flame Mode) Dataset Path Fix (`UI/components/LaunchTrainingView.tsx`):** Updated `component_detection.yaml` dataset path from `/examples/Deteksi komponen elektronik.v1i.yolov8/data.yaml` to `/examples/Deteksi_komponen_elektronik.v1i/data.yaml` matching the executor container `/examples` mount.
 - **v1.6.1**:
