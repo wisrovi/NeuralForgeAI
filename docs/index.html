@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuralForge AI v2 | Plataforma Empresarial de Visión Artificial Distribuida</title>
+  <meta name="description" content="De entrenar YOLO a certificar Visión Artificial Industrial: clúster Multi-GPU distribuido, Eigen-CAM XAI, Optuna TPE, Air-Gapped Zero-Trust e informes Word/PDF automáticos con VLM offline." />
+  <meta name="author" content="William Steve Rodriguez Villamizar (wisrovi)" />
+  <link rel="icon" type="image/png" href="./media/icono-transparente.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --obsidian: #020617;
+      --navy: #0F172A;
+      --navy-card: #111C35;
+      --cyan: #00F2FE;
+      --blue: #3B82F6;
+      --indigo: #6366F1;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --slate: #334155;
+      --muted: #94A3B8;
+      --ice: #F8FAFC;
+      --border: rgba(148, 163, 184, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 12% 8%, rgba(59,130,246,0.14), transparent 38%),
+                  radial-gradient(circle at 88% 15%, rgba(0,242,254,0.09), transparent 36%),
+                  var(--obsidian);
+      color: var(--ice);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.6;
+    }
+    h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+    code, pre { font-family: 'JetBrains Mono', monospace; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem; width: 100%; }
+
+    /* Top Navbar */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(2, 6, 23, 0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; padding: 0.85rem 0; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 0.7rem; text-decoration: none; color: var(--ice); }
+    .brand img { height: 34px; width: auto; object-fit: contain; }
+    .brand-badge {
+      font-size: 0.68rem; font-weight: 700; padding: 0.15rem 0.5rem;
+      border-radius: 999px; background: rgba(59,130,246,0.18); color: var(--cyan);
+      border: 1px solid rgba(0,242,254,0.3);
+    }
+    .tabs-nav { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 0.5rem 0.9rem; border-radius: 0.6rem; font-size: 0.86rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s ease; font-family: 'Inter', sans-serif;
+    }
+    .tab-btn:hover { color: var(--ice); background: rgba(255,255,255,0.05); }
+    .tab-btn.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(59,130,246,0.28), rgba(99,102,241,0.28));
+      border-color: rgba(59,130,246,0.55);
+      box-shadow: 0 0 18px rgba(59,130,246,0.2);
+    }
+
+    /* Tab Panels */
+    main { flex: 1; padding: 2.2rem 0 3.5rem; }
+    .tab-panel { display: none; animation: fadeIn 0.28s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Shared UI Primitives */
+    .grad-text {
+      background: linear-gradient(90deg, var(--cyan), var(--blue), var(--indigo));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.32rem 0.85rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: rgba(16,185,129,0.12); color: #34D399; border: 1px solid rgba(16,185,129,0.32);
+      margin-bottom: 1.1rem;
+    }
+    .hero-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 2.2rem; align-items: center; }
+    .hero-title { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.12; margin-bottom: 1rem; font-weight: 800; }
+    .hero-sub { font-size: 1.05rem; color: var(--muted); margin-bottom: 1.6rem; max-width: 60ch; }
+    .cta-row { display: flex; gap: 0.85rem; flex-wrap: wrap; margin-bottom: 2rem; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), var(--indigo));
+      color: #fff; border: none; padding: 0.8rem 1.4rem; border-radius: 0.7rem;
+      font-weight: 700; font-size: 0.92rem; cursor: pointer; text-decoration: none;
+      box-shadow: 0 8px 24px rgba(59,130,246,0.32); transition: transform 0.15s;
+    }
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-ghost {
+      background: rgba(255,255,255,0.04); color: var(--ice);
+      border: 1px solid var(--border); padding: 0.8rem 1.3rem; border-radius: 0.7rem;
+      font-weight: 600; font-size: 0.92rem; cursor: pointer; text-decoration: none;
+    }
+    .btn-ghost:hover { border-color: var(--blue); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; margin-top: 1.5rem; }
+    .card {
+      background: linear-gradient(180deg, rgba(17,28,53,0.9), rgba(15,23,42,0.92));
+      border: 1px solid var(--border); border-radius: 1rem; padding: 1.35rem;
+    }
+    .kpi-val { font-size: 1.55rem; font-weight: 800; color: var(--cyan); font-family: 'Plus Jakarta Sans', sans-serif; }
+    .kpi-lbl { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.3rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+    .section-head { margin-bottom: 1.5rem; }
+    .section-head h2 { font-size: 1.85rem; margin-bottom: 0.45rem; }
+    .section-head p { color: var(--muted); max-width: 68ch; font-size: 0.96rem; }
+
+    /* Comparison Table */
+    .table-wrap { overflow-x: auto; border-radius: 1rem; border: 1px solid var(--border); background: var(--navy); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
+    th, td { padding: 0.95rem 1.1rem; border-bottom: 1px solid var(--border); }
+    th { background: rgba(59,130,246,0.12); color: #fff; font-weight: 700; }
+    .tag-ok { color: #34D399; font-weight: 600; }
+    .tag-no { color: #F87171; }
+
+    /* Code & Install */
+    .subtabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .subtab {
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      color: var(--muted); padding: 0.48rem 0.95rem; border-radius: 0.55rem;
+      font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .subtab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .code-box {
+      position: relative; background: #0B1222; border: 1px solid rgba(59,130,246,0.3);
+      border-radius: 0.85rem; padding: 1.15rem 1.25rem; overflow-x: auto;
+    }
+    .code-box pre { color: #E2E8F0; font-size: 0.84rem; line-height: 1.55; }
+    .copy-btn {
+      position: absolute; top: 0.75rem; right: 0.75rem;
+      background: rgba(59,130,246,0.2); color: var(--cyan); border: 1px solid rgba(0,242,254,0.3);
+      padding: 0.3rem 0.7rem; border-radius: 0.45rem; font-size: 0.75rem; font-weight: 600; cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--blue); color: #fff; }
+
+    /* Pricing & Contact */
+    .plan-featured { border-color: rgba(59,130,246,0.7); box-shadow: 0 0 28px rgba(59,130,246,0.16); }
+    .price { font-size: 1.75rem; font-weight: 800; margin: 0.6rem 0; color: #fff; }
+    .feat-list { list-style: none; margin: 1rem 0 1.4rem; display: grid; gap: 0.5rem; font-size: 0.87rem; color: #CBD5E1; }
+    .feat-list li::before { content: "✓ "; color: var(--emerald); font-weight: 700; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+    input, select, textarea {
+      width: 100%; padding: 0.72rem 0.9rem; border-radius: 0.55rem;
+      background: #0B1222; border: 1px solid var(--border); color: var(--ice);
+      font-family: 'Inter', sans-serif; font-size: 0.88rem;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 1.5rem 0;
+      text-align: center; font-size: 0.82rem; color: var(--muted);
+    }
+    footer a { color: var(--cyan); text-decoration: none; }
+
+    @media (max-width: 860px) {
+      .hero-grid, .grid-2, .grid-3, .kpi-grid, .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-wrap">
+      <a href="#inicio" class="brand" onclick="switchTab('inicio')">
+        <img src="./media/logo-white.png" alt="NeuralForge AI" />
+        <span class="brand-badge">v2.3 Enterprise</span>
+      </a>
+      <nav class="tabs-nav" aria-label="Navegación principal">
+        <button class="tab-btn active" data-tab="inicio" onclick="switchTab('inicio')">Visión &amp; Evolución</button>
+        <button class="tab-btn" data-tab="comparativa" onclick="switchTab('comparativa')">NeuralForge vs YOLO</button>
+        <button class="tab-btn" data-tab="instalar" onclick="switchTab('instalar')">Instalar (2 min)</button>
+        <button class="tab-btn" data-tab="ciencia" onclick="switchTab('ciencia')">Ciencia &amp; Papers</button>
+        <button class="tab-btn" data-tab="enterprise" onclick="switchTab('enterprise')">Enterprise &amp; Contáctame</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: VISION & EVOLUTION -->
+    <section id="tab-inicio" class="tab-panel active">
+      <div class="hero-grid">
+        <div>
+          <span class="pill">● Producción Air-Gapped · Kubernetes Multi-GPU · VLM Offline</span>
+          <h1 class="hero-title">
+            De entrenar un modelo YOLO a <span class="grad-text">certificar Visión Artificial Industrial</span>
+          </h1>
+          <p class="hero-sub">
+            <strong>NeuralForge AI</strong> transforma el entrenamiento artesanal en una factoría MLOps distribuida:
+            optimización genética Optuna, explicabilidad Eigen-CAM, auditoría forense de 14 pasos y
+            <strong>generación automática de memorias técnicas en Word y PDF</strong> listas para entregar a dirección o cliente.
+          </p>
+          <div class="cta-row">
+            <button class="btn-primary" onclick="switchTab('instalar')">Instalar Gratis Ahora</button>
+            <button class="btn-ghost" onclick="switchTab('enterprise')">Licencia Enterprise / Contáctame</button>
+          </div>
+        </div>
+        <div class="card" style="padding: 1rem;">
+          <img src="./media/report-cover.jpeg" alt="Portada oficial de informe NeuralForge AI" style="width:100%; border-radius:0.75rem; display:block;" />
+          <p style="font-size:0.78rem; color:var(--muted); margin-top:0.65rem; text-align:center;">
+            Valor agregado único: cada entrenamiento genera su propio informe <strong>.docx / .pdf</strong> con VLM offline y próximo <code>config_train.yaml</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card"><div class="kpi-val">10+ GPUs</div><div class="kpi-lbl">Ejecución distribuida con colas públicas y privadas</div></div>
+        <div class="card"><div class="kpi-val">14 Módulos</div><div class="kpi-lbl">Auditoría XAI, ruido, FGSM, incertidumbre y latencia</div></div>
+        <div class="card"><div class="kpi-val">0% Cloud</div><div class="kpi-lbl">Air-Gapped Zero-Trust con VLM local (Ollama)</div></div>
+        <div class="card"><div class="kpi-val">Word + PDF</div><div class="kpi-lbl">Memoria técnica ejecutiva autogenerada en cada run</div></div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 1.5rem;">
+        <div class="card">
+          <h3 style="margin-bottom:0.5rem; color:var(--muted);">v1 — El Origen (Scripts Aislados)</h3>
+          <p style="font-size:0.9rem; color:#CBD5E1;">
+            Nació como un orquestador rápido para lanzar entrenamientos YOLO sin bloquear el equipo local.
+            Útil para prototipar, pero con métricas dispersas, sin explicabilidad visual ni trazabilidad corporativa.
+          </p>
+        </div>
+        <div class="card" style="border-color: rgba(59,130,246,0.45);">
+          <h3 style="margin-bottom:0.5rem; color:var(--cyan);">v2 — Plataforma Empresarial NeuralForge AI</h3>
+          <p style="font-size:0.9rem; color:#CBD5E1;">
+            Arquitectura desacoplada (React UI + FastAPI + Celery/Redis + WPipe + Kubernetes + MLflow/MinIO S3 + Ollama VLM).
+            Convierte cualquier dataset en un modelo auditado, reproducible y documentado en Word/PDF.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COMPARISON VS PLAIN YOLO -->
+    <section id="tab-comparativa" class="tab-panel">
+      <div class="section-head">
+        <h2>¿Por qué <span class="grad-text">NeuralForge AI v2</span> frente a entrenar con YOLO y ya?</h2>
+        <p>Entrenar un modelo con una línea CLI te da unos pesos <code>best.pt</code>. NeuralForge AI te entrega un sistema auditable, seguro y listo para producción industrial.</p>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom: 1.6rem;">
+        <table>
+          <thead>
+            <tr>
+              <th>Capacidad Clave</th>
+              <th>YOLO CLI Tradicional</th>
+              <th>NeuralForge AI v2</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Explicabilidad Visual (XAI)</strong></td><td class="tag-no">✕ Caja negra sin mapas de atención</td><td class="tag-ok">✓ Eigen-CAM + slider interactivo + Deletion/Insertion AUC</td></tr>
+            <tr><td><strong>Optimización de Hiperparámetros</strong></td><td class="tag-no">✕ Prueba y error manual</td><td class="tag-ok">✓ Algoritmos genéticos / Optuna TPE + config_train.yaml sugerido</td></tr>
+            <tr><td><strong>Infraestructura y Colas</strong></td><td class="tag-no">✕ 1 GPU local bloqueada</td><td class="tag-ok">✓ Clúster Kubernetes Multi-GPU efímero con colas públicas/privadas</td></tr>
+            <tr><td><strong>Trazabilidad y Datos</strong></td><td class="tag-no">✕ Carpetas locales dispersas</td><td class="tag-ok">✓ MLflow + MinIO S3 + auditoría pre-train anti-duplicados</td></tr>
+            <tr><td><strong>Entregable a Dirección / Cliente</strong></td><td class="tag-no">✕ Capturas manuales en PowerPoint</td><td class="tag-ok">✓ Informe Word (.docx) y PDF automático con VLM offline + HTML</td></tr>
+            <tr><td><strong>Seguridad de Datos</strong></td><td class="tag-no">✕ Riesgo de envío a APIs externas</td><td class="tag-ok">✓ Air-Gapped NetworkPolicy sin salida a internet</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:0.7rem;">Arquitectura Desacoplada</h3>
+          <img src="./media/architecture.jpeg" alt="Arquitectura NeuralForge AI" style="width:100%; border-radius:0.65rem;" />
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:0.7rem;">Del Dato al Informe Ejecutivo</h3>
+          <ul class="feat-list">
+            <li>Vista Ejecutiva amigable y Vista Técnica con gráficas reales (sin JSON crudo).</li>
+            <li>Visor PDF integrado directamente en el navegador sobre artefactos MLflow.</li>
+            <li>Anexo A con comparativa lado a lado (Original | Eigen-CAM) explicada por VLM.</li>
+            <li>Anexo B y C con gráficos 300 DPI, latencia TensorRT (FP16/INT8) y glosario.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INSTALL IN 2 MINUTES -->
+    <section id="tab-instalar" class="tab-panel">
+      <div class="section-head">
+        <h2>Instala <span class="grad-text">NeuralForge AI</span> en 2 minutos</h2>
+        <p>Elige tu entorno de despliegue y copia los comandos. Compatible con estaciones locales Docker y clústeres Kubernetes GPU.</p>
+      </div>
+
+      <div class="subtabs">
+        <button class="subtab active" onclick="switchInstall('docker', this)">Docker Compose (Local / PoC)</button>
+        <button class="subtab" onclick="switchInstall('k8s', this)">Kubernetes GPU (Producción)</button>
+        <button class="subtab" onclick="switchInstall('mcp', this)">Cliente Python / MCP IA</button>
+      </div>
+
+      <div id="inst-docker" class="code-box">
+        <button class="copy-btn" onclick="copyCode('code-docker', this)">Copiar</button>
+        <pre id="code-docker">git clone https://github.com/wisrovi/NeuralForgeAI.git
+cd NeuralForgeAI/UI
+docker compose up -d --build
+# Accede al dashboard en http://localhost:4173</pre>
+      </div>
+
+      <div id="inst-k8s" class="code-box" style="display:none;">
+        <button class="copy-btn" onclick="copyCode('code-k8s', this)">Copiar</button>
+        <pre id="code-k8s">git clone https://github.com/wisrovi/wyoloservice2_production.git
+cd "wyoloservice2_production/04 server k8s/manifests"
+kubectl apply -f 01-configmap.yaml -f 02-api-deployment.yaml -f 04-ui-deployment.yaml
+kubectl apply -f 05-ollama-vlm.yaml -f 06-network-policy-deny-internet-egress.yaml</pre>
+      </div>
+
+      <div id="inst-mcp" class="code-box" style="display:none;">
+        <button class="copy-btn" onclick="copyCode('code-mcp', this)">Copiar</button>
+        <pre id="code-mcp">git clone https://github.com/wisrovi/wyoloservice2_mcp.git
+cd wyoloservice2_mcp && pip install -e .
+# Conecta tu agente IA a neuralforge-mcp para lanzar y auditar estudios en vivo</pre>
+      </div>
+    </section>
+
+    <!-- TAB 4: SCIENCE & PAPERS -->
+    <section id="tab-ciencia" class="tab-panel">
+      <div class="section-head">
+        <h2>Validado por <span class="grad-text">14+ Manuscritos Científicos</span></h2>
+        <p>La instrumentación forense integrada en NeuralForge AI ha permitido investigar, cuantificar y redactar publicaciones técnicas de alto impacto.</p>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 1.5rem;">
+        <div class="card">
+          <h4 style="color:var(--cyan); margin-bottom:0.4rem;">XAI Cuantitativo &amp; Fidelidad</h4>
+          <p style="font-size:0.86rem; color:var(--muted);">Evaluación objetiva con Deletion AUC e Insertion AUC sobre Eigen-CAM y Grad-CAM++ para validar qué regiones causan la predicción.</p>
+        </div>
+        <div class="card">
+          <h4 style="color:var(--cyan); margin-bottom:0.4rem;">Robustez &amp; Domain Shift (FID)</h4>
+          <p style="font-size:0.86rem; color:var(--muted);">Predicción de caída de rendimiento entre dominios (Day → Night) y resistencia frente a ruido gaussiano y ataques FGSM.</p>
+        </div>
+        <div class="card">
+          <h4 style="color:var(--cyan); margin-bottom:0.4rem;">Air-Gapped VLM Reporting</h4>
+          <p style="font-size:0.86rem; color:var(--muted);">Generación autónoma de informes Word/PDF y recomendación cerrada de hiperparámetros <code>config_train.yaml</code> sin internet.</p>
+        </div>
+      </div>
+
+      <div class="code-box">
+        <button class="copy-btn" onclick="copyCode('code-bib', this)">Copiar BibTeX</button>
+        <pre id="code-bib">@software{rodriguez2026neuralforge,
+  author  = {Rodriguez Villamizar, William Steve},
+  title   = {NeuralForge AI: Distributed Vision MLOps, Quantitative XAI and Automated Air-Gapped Reporting},
+  year    = {2026},
+  url     = {https://wisrovi.github.io/NeuralForgeAI/}
+}</pre>
+      </div>
+    </section>
+
+    <!-- TAB 5: ENTERPRISE PLANS & CONTACT -->
+    <section id="tab-enterprise" class="tab-panel">
+      <div class="section-head">
+        <h2>Modelo <span class="grad-text">Open Core</span> &amp; Licenciamiento Enterprise</h2>
+        <p>Código abierto para impulsar la comunidad e I+D hoy; licencias comerciales, marca blanca y soporte llave en mano para empresas.</p>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 1.8rem;">
+        <div class="card">
+          <span class="brand-badge">Community (AGPLv3)</span>
+          <div class="price">Gratis</div>
+          <p style="font-size:0.84rem; color:var(--muted);">Para investigadores, universidades y pruebas internas.</p>
+          <ul class="feat-list">
+            <li>Código fuente completo del ecosistema</li>
+            <li>Pipeline WPipe + XAI + MLflow</li>
+            <li>Generación automática Word y PDF</li>
+          </ul>
+          <button class="btn-ghost" style="width:100%;" onclick="switchTab('instalar')">Comenzar Gratis</button>
+        </div>
+
+        <div class="card plan-featured">
+          <span class="brand-badge">Business Commercial</span>
+          <div class="price">Licencia Comercial</div>
+          <p style="font-size:0.84rem; color:var(--muted);">Para empresas que integran NeuralForge AI en productos privados.</p>
+          <ul class="feat-list">
+            <li>Exención comercial de licencia AGPLv3</li>
+            <li>Plantillas Word/PDF con tu marca blanca</li>
+            <li>Soporte de despliegue Docker/Kubernetes</li>
+          </ul>
+          <a href="#contact-form" class="btn-primary" style="display:block; text-align:center;">Solicitar Licencia</a>
+        </div>
+
+        <div class="card">
+          <span class="brand-badge">Enterprise Air-Gapped</span>
+          <div class="price">Llave en Mano</div>
+          <p style="font-size:0.84rem; color:var(--muted);">Para planta industrial, defensa o infraestructura crítica cerrada.</p>
+          <ul class="feat-list">
+            <li>Despliegue On-Premise sin salida a internet</li>
+            <li>VLM privado + integración ERP / MES</li>
+            <li>SLA dedicado y formación a equipos</li>
+          </ul>
+          <a href="#contact-form" class="btn-ghost" style="display:block; text-align:center;">Agendar Consultoría</a>
+        </div>
+      </div>
+
+      <div id="contact-form" class="card">
+        <h3 style="margin-bottom:0.4rem;">Contáctame — Lleva NeuralForge AI a tu Empresa</h3>
+        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:1.1rem;">
+          ¿Necesitas una demo privada, licencia comercial o despliegue On-Premise multi-GPU? Envía tu solicitud directa:
+        </p>
+        <form onsubmit="submitContact(event)">
+          <div class="form-grid" style="margin-bottom:0.85rem;">
+            <input id="c-name" type="text" placeholder="Tu nombre y apellidos" required />
+            <input id="c-company" type="text" placeholder="Empresa / Organización" required />
+          </div>
+          <div class="form-grid" style="margin-bottom:0.85rem;">
+            <input id="c-email" type="email" placeholder="Correo corporativo" required />
+            <select id="c-interest">
+              <option value="Licencia Comercial">Licencia Comercial (Business)</option>
+              <option value="Despliegue Enterprise Air-Gapped">Despliegue Enterprise Air-Gapped</option>
+              <option value="Demo Privada">Solicitar Demo Privada</option>
+              <option value="Colaboración Científica">Colaboración Científica / I+D</option>
+            </select>
+          </div>
+          <textarea id="c-msg" rows="3" placeholder="Cuéntame brevemente tu volumen de datos, GPUs disponibles u objetivo..." style="margin-bottom:0.9rem;"></textarea>
+          <div class="cta-row" style="margin-bottom:0;">
+            <button type="submit" class="btn-primary">Enviar Solicitud por Correo</button>
+            <a class="btn-ghost" href="https://wisrovi.dev" target="_blank" rel="noreferrer">Portal Oficial (wisrovi.dev)</a>
+            <a class="btn-ghost" href="https://linkedin.com/in/wisrovi-rodriguez" target="_blank" rel="noreferrer">LinkedIn</a>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <strong>NeuralForge AI</strong> · Creado por <strong>William Steve Rodriguez Villamizar (wisrovi)</strong> ·
+      <a href="mailto:wisrovi.rodriguez@gmail.com">wisrovi.rodriguez@gmail.com</a> ·
+      <a href="https://wisrovi.dev" target="_blank" rel="noreferrer">wisrovi.dev</a> ·
+      Dual License (AGPLv3 / Commercial)
+    </div>
+  </footer>
+
+  <script>
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
+      if (window.location.hash !== '#' + tabId) history.replaceState(null, '', '#' + tabId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function switchInstall(kind, btn) {
+      ['docker', 'k8s', 'mcp'].forEach(k => {
+        document.getElementById('inst-' + k).style.display = (k === kind) ? 'block' : 'none';
+      });
+      document.querySelectorAll('.subtab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function copyCode(id, btn) {
+      const txt = document.getElementById(id).innerText;
+      navigator.clipboard.writeText(txt).then(() => {
+        const prev = btn.innerText;
+        btn.innerText = 'Copiado ✓';
+        setTimeout(() => { btn.innerText = prev; }, 1600);
+      });
+    }
+    function submitContact(e) {
+      e.preventDefault();
+      const name = document.getElementById('c-name').value;
+      const comp = document.getElementById('c-company').value;
+      const email = document.getElementById('c-email').value;
+      const interest = document.getElementById('c-interest').value;
+      const msg = document.getElementById('c-msg').value;
+      const subject = encodeURIComponent(`[NeuralForge AI] ${interest} - ${comp}`);
+      const body = encodeURIComponent(`Nombre: ${name}\nEmpresa: ${comp}\nEmail: ${email}\nInterés: ${interest}\n\nDetalle:\n${msg}`);
+      window.location.href = `mailto:wisrovi.rodriguez@gmail.com?subject=${subject}&body=${body}`;
+    }
+    const initHash = window.location.hash.replace('#', '');
+    if (['inicio', 'comparativa', 'instalar', 'ciencia', 'enterprise'].includes(initHash)) switchTab(initHash);
+  </script>
+</body>
+</html>
