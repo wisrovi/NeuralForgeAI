@@ -1,0 +1,3 @@
+Márgenes de página interior: Superior 2.5 cm (para dejar aire bajo el encabezado), Inferior 2.2 cm (para no pisar la firma By Wisrovi Rodriguez), Izquierdo y Derecho 2.5 cm.
+
+Inserción de imágenes de fondo: Coloca la portada, hoja interior y contraportada con ajuste de texto "Detrás del texto", tamaño exacto 21 cm × 29.7 cm (A4 completo) y posición 0 cm horizontal / 0 cm vertical respecto a la página.
