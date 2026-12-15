@@ -108,8 +108,8 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar Header */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-black/20">
         <div className={`flex items-center gap-3 overflow-hidden transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 w-0'}`}>
-          <div className="p-2 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg shrink-0 shadow-lg shadow-blue-500/20">
-            <Dna className="text-white" size={20} strokeWidth={2.5} />
+          <div className="p-1.5 bg-slate-900 rounded-lg shrink-0 shadow-lg shadow-blue-500/20 border border-cyan-500/30">
+            <img src="/media/icono-transparente.png" alt="NeuralForge AI" className="w-6 h-6 object-contain" />
           </div>
           <span className="font-bold text-lg tracking-tight whitespace-nowrap bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-500 dark:from-blue-400 dark:to-indigo-300">
             {APP_NAME}
