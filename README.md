@@ -66,7 +66,12 @@ docker network create control_network
 
 ## 📜 Changelog & Version History
 
-### Version 2.2.5 (Current Release, API v1.6.1 / UI v2.3.2) - 2026-12-01
+### Version 2.3.6 (Current Release) - 2026-12-15
+*   **Integrated PDF Report Tab (`StudyResultsViewer.tsx`):** Added `Informe (PDF)` tab discovering `extras/report/*` from MLflow with embedded PDF preview and direct downloads for `.pdf`, `.docx`, `.html`, and suggested `config_train.yaml`.
+*   **Official NeuralForge AI Brand & Marketing Presentation (`UI/public/media/`, `PresentationMode.tsx`, `constants.tsx`):** Unified favicons, sidebar icons, and splash screen, and updated Presentation Mode slides with Zero-Internet `NetworkPolicy` isolation, offline Ollama VLM, quantitative XAI, and automated engineering reports.
+*   **XAI Comparison Slider Fix (`VisualXaiStudio.tsx`):** Removed bottom label overlap, fixed overlay opacity handling, and added an explicit `<input type="range">` slider bar.
+
+### Version 2.2.5 (API v1.6.1 / UI v2.3.2) - 2026-12-01
 *   **Thread-Pool Manager Safe Task & Study Cancellation:** Fixed `NotImplementedError: TaskPool does not implement kill_job` on `-P threads` `neuralforge-manager` workers by sending `revoke(..., terminate=False)` globally and targeting `revoke(..., terminate=True, signal="SIGKILL")` exclusively to non-manager GPU invoker destinations. Extended Redis study cancellation TTLs (`study:<id>:cancel`, `wyolo:study:<id>:cancel`, `study:<id>:cancelled`) to 7 days (`604800s`) and added automatic active GPU trial cancellation (`task:<trial_id>:cancel`).
 *   **Public vs Private Queue Routing Isolation:** Fixed `normalize_fitness_and_routing` in `api/utils/preflight.py` so explicit `mode="public"` strips leftover `debug` and `target_worker_queue` keys from uploaded YAML configs instead of hijacking public jobs onto private worker queues.
 *   **Multi-Trial Lifecycle State & Non-Blocking Async Telemetry:** Prevented intermediate per-trial `wyolo:results:*` entries from prematurely marking multi-trial studies as `COMPLETED` while `manage_study` remains `STARTED`/`RUNNING`/`RETRY`. Offloaded synchronous Redis/MLflow/Celery queries in `study_router.py` via `asyncio.to_thread(...)` so the FastAPI event loop never blocks.
@@ -141,6 +146,10 @@ If you use this project in academic research, you are required to cite this repo
   - **Pre-Flight Dataset Health Inspector:** Integrated `DatasetPreflightHealth` to prevent GPU resource allocation on misconfigured or empty CIFS dataset folders.
   - **Worker VRAM Optimization:** Added GPU memory cache flush controls in `WorkerFleetSelector`.
 - **v1.4.5**: Suppressed lingering retry errors unconditionally in `study_router.py` whenever studies complete successfully with valid results or SUCCESS status.
+- **v2.3.6 (Current)**:
+  - **Technical Expert View (`TechnicalExpertView.tsx`):** Replaced raw JSON dumps in *Vista Técnica (Expertos)* with interactive performance metric bar charts, Train vs. Validation loss comparisons, real-time GPU/VRAM/CPU/RAM/Disk hardware telemetry gauges, and structured hyperparameter/Optuna cards.
+  - **Inline PDF Report Viewer & XAI Slider:** Added inline `blob:` PDF rendering for MLflow `extras/report/*_report.pdf` in `StudyResultsViewer.tsx` and smooth `<input type="range">` opacity blending in `VisualXaiStudio.tsx`.
+  - **Unified NeuralForge AI Branding & Presentation Mode:** Updated `PresentationMode.tsx`, `SplashScreen.tsx`, `Sidebar.tsx`, and `constants.tsx` with official `NeuralForge AI` media assets.
 - **v1.4.4**: 
   - **Dual-Audience W-Darwin Ops UI:** Integrated intuitive dual-mode interfaces accommodating both non-expert end users and expert AI researchers:
     - `WorkerFleetSelector`: Visual GPU worker cards with friendly station names ("Estación Titán", "Nodo CIMA 65") and technical hardware specifications.
