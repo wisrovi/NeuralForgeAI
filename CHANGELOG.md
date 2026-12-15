@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.3.6] - 2026-12-15
+### Added
+- **Integrated PDF Report Tab (`StudyResultsViewer.tsx`):** Added `Informe (PDF)` tab discovering `extras/report/*` from MLflow with embedded PDF preview and direct downloads for `.pdf`, `.docx`, `.html`, and suggested `config_train.yaml`.
+- **Official NeuralForge AI Brand Assets (`UI/public/media/`):** Unified logos, favicons, splash screen animation, and updated `PresentationMode.tsx` / `constants.tsx` marketing slides highlighting Zero-Internet `NetworkPolicy` isolation, offline Ollama VLM, quantitative XAI, and automated Word/PDF/HTML/YAML engineering reports.
+
+### Fixed
+- **XAI Comparison Slider (`VisualXaiStudio.tsx`):** Eliminated bottom label overlap, fixed overlay opacity handling, and added an explicit `<input type="range">` slider bar alongside pointer drag.
+
 ## [2.2.5] - 2026-12-01
 ### Fixed
 - **Thread-Pool Manager Cancellation Crash (`api/utils/celery_service.py`, `api/routers/study_router.py`, `api/utils/redis_service.py`):** Prevented `NotImplementedError: TaskPool does not implement kill_job` on `-P threads` `neuralforge-manager` workers by dispatching `revoke(task_id, terminate=False)` globally and restricting `revoke(task_id, terminate=True, signal="SIGKILL", destination=...)` strictly to non-manager GPU invoker destinations. Extended Redis study cancellation keys (`study:<id>:cancel`, `wyolo:study:<id>:cancel`, `study:<id>:cancelled`) to a 7-day TTL (`604800s`) and automatically cancelled active GPU trial tasks (`task:<trial_id>:cancel`).
