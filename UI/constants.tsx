@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Microservice, UserProfile, ProjectDefinition } from './types';
 
-export const APP_NAME = "WDarwin Ops";
+export const APP_NAME = "NeuralForge AI";
 
 // Helper for safe environment variable access
 const getEnv = (key: string, fallback: string) => {
@@ -249,15 +249,15 @@ export const DEVELOPER_PROFILE = {
 
 export const PRESENTATION_SLIDES = [
   {
-    title: "Welcome to WDarwin Ops",
+    title: "Welcome to NeuralForge AI",
     subtitle: "The Next Generation of AI Training Orchestration",
-    content: "WDarwin Ops is a centralized command center designed to orchestrate complex YOLO model training across distributed GPU clusters. It bridges the gap between raw compute power and intelligent model evolution.",
+    content: "NeuralForge AI is a centralized command center designed to orchestrate complex YOLO model training across distributed GPU clusters. It bridges the gap between raw compute power and intelligent model evolution.",
     icon: "logo"
   },
   {
     title: "System Architecture",
     subtitle: "Centralized Brain, Distributed Muscle",
-    content: "A Hub-and-Spoke architecture where the central WDarwin Ops server dispatches training jobs to remote worker nodes. It ensures data consistency and unified monitoring across the entire training fleet.",
+    content: "A Hub-and-Spoke architecture where the central NeuralForge AI server dispatches training jobs to remote worker nodes. It ensures data consistency and unified monitoring across the entire training fleet.",
     icon: "server"
   },
   {
@@ -269,7 +269,7 @@ export const PRESENTATION_SLIDES = [
   {
     title: "Genetic Algorithms",
     subtitle: "Evolutionary Hyperparameter Optimization",
-    content: "WDarwin Ops doesn't just train; it evolves. By applying genetic algorithms (mutation, crossover, selection), the system automatically discovers the optimal hyperparameters for your specific dataset.",
+    content: "NeuralForge AI doesn't just train; it evolves. By applying genetic algorithms (mutation, crossover, selection), the system automatically discovers the optimal hyperparameters for your specific dataset.",
     icon: "dna"
   },
   {
