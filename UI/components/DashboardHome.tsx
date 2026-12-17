@@ -12,6 +12,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  FileText,
 } from 'lucide-react';
 import { DASHBOARD_API_CONFIG } from '../constants';
 
@@ -77,6 +78,55 @@ const DashboardHome: React.FC = () => {
   const [data, setData] = useState<DashboardState>(INITIAL_STATE);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [openingPdf, setOpeningPdf] = useState(false);
+
+  const handleOpenLatestPdf = async () => {
+    setOpeningPdf(true);
+    try {
+      const expRes = await fetch('/mlflow-proxy/api/2.0/mlflow/experiments/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ max_results: 30 }),
+      });
+      const expData = await expRes.json();
+      const expIds = (expData?.experiments || []).map((e: any) => e.experiment_id).filter(Boolean);
+      if (expIds.length === 0) throw new Error('No MLflow experiments found.');
+
+      const runsRes = await fetch('/mlflow-proxy/api/2.0/mlflow/runs/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          experiment_ids: expIds,
+          max_results: 15,
+          order_by: ['attributes.start_time DESC'],
+        }),
+      });
+      const runsData = await runsRes.json();
+      const runs = runsData?.runs || [];
+      for (const r of runs) {
+        const runId = r?.info?.run_id;
+        if (!runId) continue;
+        const artRes = await fetch(`/mlflow-proxy/api/2.0/mlflow/artifacts/list?run_id=${encodeURIComponent(runId)}&path=extras/report`);
+        if (!artRes.ok) continue;
+        const artData = await artRes.json();
+        const pdfEntry = (artData?.files || []).find((f: any) => !f.is_dir && String(f.path || '').endsWith('.pdf'));
+        if (pdfEntry) {
+          const pdfResp = await fetch(`/mlflow-proxy/get-artifact?path=${encodeURIComponent(pdfEntry.path)}&run_uuid=${encodeURIComponent(runId)}`);
+          if (!pdfResp.ok) continue;
+          const rawBlob = await pdfResp.blob();
+          const pdfBlob = new Blob([rawBlob], { type: 'application/pdf' });
+          const blobUrl = URL.createObjectURL(pdfBlob);
+          window.open(blobUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+      }
+      alert('No se encontró ningún informe PDF reciente en MLflow.');
+    } catch (err: any) {
+      alert(`Error al abrir el último informe PDF: ${err?.message || err}`);
+    } finally {
+      setOpeningPdf(false);
+    }
+  };
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [actionBanner, setActionBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -241,6 +291,16 @@ const DashboardHome: React.FC = () => {
           <span className="text-xs text-gray-400 hidden md:inline">
             Last updated: {lastUpdated.toLocaleTimeString()}
           </span>
+          <button
+            type="button"
+            onClick={handleOpenLatestPdf}
+            disabled={openingPdf}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+            title="Abrir Último Informe PDF desde MLflow"
+          >
+            {openingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
+            <span>Abrir Último Informe PDF</span>
+          </button>
           <button
             onClick={fetchAllGranularData}
             disabled={loading}
