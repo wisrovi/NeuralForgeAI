@@ -379,28 +379,29 @@ const LaunchTrainingView: React.FC<LaunchTrainingViewProps> = ({ users, projects
     setResponseMsg('');
     setValidationErrors([]);
 
-    const smokeTestYaml = `model: yolov8n-cls.pt
+    const smokeTestYaml = `model: yolo26n-cls.pt
 type: yolo
-dry_run: true
+style: classify
 train:
   batch: -1
-  data: "/datasets/examples/classification/colorball.v8i.multiclass/"
-  epochs: 1
+  data: "/examples/colorball.v8i.multiclass/"
+  epochs: 2
   imgsz: 640
-  device: 0
+  plots: true
+  task: classify
 sweeper:
   version: 1
   algorithm: optuna
   direction: maximize
   fitness: metrics/accuracy_top1
-  study_name: "smoke_test_api_cancel_study"
-  tune: true
-  sampler: RandomSampler
-  n_trials: 5
+  study_name: "color_ball_smoke_test"
+  tune: false
+  sampler: TPESampler
+  n_trials: 1
   priority: "low"
 metadata:
   author: "Smoke Test Runner"
-  content: "Automatic dry-run E2E integration test through UI."
+  content: "Automatic E2E integration smoke test through UI."
 `;
 
     const blob = new Blob([smokeTestYaml], { type: 'application/x-yaml' });
