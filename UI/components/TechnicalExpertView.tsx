@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Cpu,
@@ -46,6 +46,38 @@ export const TechnicalExpertView: React.FC<TechnicalExpertViewProps> = ({
   result,
   mlflowDeepLink,
 }) => {
+  const [annexCharts, setAnnexCharts] = useState<Array<{ name: string; url: string }>>([]);
+  const runId = String(resultsData?.mlflow_run_id || '');
+
+  useEffect(() => {
+    if (!runId) {
+      setAnnexCharts([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/mlflow-proxy/api/2.0/mlflow/artifacts/list?run_id=${encodeURIComponent(runId)}&path=extras/report`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.files)) return;
+        const charts = data.files
+          .filter((f: any) => !f.is_dir && /\.png$/i.test(String(f.path || '')))
+          .map((f: any) => {
+            const p = String(f.path);
+            return {
+              name: p.split('/').pop() || p,
+              url: `/mlflow-proxy/get-artifact?path=${encodeURIComponent(p)}&run_uuid=${encodeURIComponent(runId)}`,
+            };
+          });
+        setAnnexCharts(charts);
+      })
+      .catch(() => {
+        if (!cancelled) setAnnexCharts([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [runId]);
+
   const metrics = useMemo<Record<string, any>>(
     () => resultsData?.real_metrics || resultsData || {},
     [resultsData]
@@ -376,6 +408,41 @@ export const TechnicalExpertView: React.FC<TechnicalExpertViewProps> = ({
           )}
         </div>
       </div>
+
+      {annexCharts.length > 0 && (
+        <div className="bg-gray-50 dark:bg-gray-800/40 rounded-xl p-4 border border-gray-200 dark:border-gray-700/70">
+          <div className="flex items-center justify-between mb-3">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 flex items-center gap-2">
+              <Activity size={14} className="text-cyan-500" />
+              Gráficos del Anexo D y Auditoría ({annexCharts.length})
+            </h5>
+            <span className="text-[10px] font-mono text-gray-400">MLflow extras/report/*.png</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {annexCharts.map((ch) => (
+              <a
+                key={ch.name}
+                href={ch.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group block bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden hover:border-cyan-500 transition-colors"
+              >
+                <div className="aspect-[16/10] bg-slate-950 flex items-center justify-center p-1">
+                  <img
+                    src={ch.url}
+                    alt={ch.name}
+                    className="max-h-full max-w-full object-contain"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="px-2.5 py-1.5 text-[11px] font-mono text-gray-600 dark:text-gray-300 truncate group-hover:text-cyan-500">
+                  {ch.name}
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
