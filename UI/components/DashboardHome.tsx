@@ -79,9 +79,11 @@ const DashboardHome: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [openingPdf, setOpeningPdf] = useState(false);
+  const [openingEdaPdf, setOpeningEdaPdf] = useState(false);
 
-  const handleOpenLatestPdf = async () => {
-    setOpeningPdf(true);
+  const openLatestMlflowPdf = async (isEda: boolean) => {
+    const setFlag = isEda ? setOpeningEdaPdf : setOpeningPdf;
+    setFlag(true);
     try {
       const expRes = await fetch('/mlflow-proxy/api/2.0/mlflow/experiments/search', {
         method: 'POST',
@@ -109,7 +111,12 @@ const DashboardHome: React.FC = () => {
         const artRes = await fetch(`/mlflow-proxy/api/2.0/mlflow/artifacts/list?run_id=${encodeURIComponent(runId)}&path=extras/report`);
         if (!artRes.ok) continue;
         const artData = await artRes.json();
-        const pdfEntry = (artData?.files || []).find((f: any) => !f.is_dir && String(f.path || '').endsWith('.pdf'));
+        const pdfEntry = (artData?.files || []).find((f: any) => {
+          const p = String(f.path || '');
+          const base = p.split('/').pop() || '';
+          if (f.is_dir || !p.endsWith('.pdf')) return false;
+          return isEda ? base === 'eda.pdf' : base !== 'eda.pdf';
+        });
         if (pdfEntry) {
           const pdfResp = await fetch(`/mlflow-proxy/get-artifact?path=${encodeURIComponent(pdfEntry.path)}&run_uuid=${encodeURIComponent(runId)}`);
           if (!pdfResp.ok) continue;
@@ -120,11 +127,11 @@ const DashboardHome: React.FC = () => {
           return;
         }
       }
-      alert('No se encontró ningún informe PDF reciente en MLflow.');
+      alert(isEda ? 'No se encontró ningún EDA PDF reciente en MLflow.' : 'No se encontró ningún informe PDF reciente en MLflow.');
     } catch (err: any) {
-      alert(`Error al abrir el último informe PDF: ${err?.message || err}`);
+      alert(`Error al abrir el último PDF: ${err?.message || err}`);
     } finally {
-      setOpeningPdf(false);
+      setFlag(false);
     }
   };
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -293,13 +300,23 @@ const DashboardHome: React.FC = () => {
           </span>
           <button
             type="button"
-            onClick={handleOpenLatestPdf}
+            onClick={() => openLatestMlflowPdf(false)}
             disabled={openingPdf}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
             title="Abrir Último Informe PDF desde MLflow"
           >
             {openingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
             <span>Abrir Último Informe PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openLatestMlflowPdf(true)}
+            disabled={openingEdaPdf}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-medium shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+            title="Abrir Último EDA del Dataset (PDF) desde MLflow"
+          >
+            {openingEdaPdf ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
+            <span>Abrir Último EDA (PDF)</span>
           </button>
           <button
             onClick={fetchAllGranularData}
