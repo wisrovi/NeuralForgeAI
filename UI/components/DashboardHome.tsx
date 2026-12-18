@@ -88,7 +88,7 @@ const DashboardHome: React.FC = () => {
       const expRes = await fetch('/mlflow-proxy/api/2.0/mlflow/experiments/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ max_results: 30 }),
+        body: JSON.stringify({ max_results: 500 }),
       });
       const expData = await expRes.json();
       const expIds = (expData?.experiments || []).map((e: any) => e.experiment_id).filter(Boolean);
