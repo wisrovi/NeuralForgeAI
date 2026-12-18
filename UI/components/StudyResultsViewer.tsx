@@ -43,13 +43,24 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
 }) => {
   const cleanMlflowBase = (mlflowBaseUrl || MLFLOW_TRACKING_URI).replace(/\/$/, '');
   const [showRawJson, setShowRawJson] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'executive' | 'technical' | 'xai' | 'report' | 'export'>('executive');
+  const [activeTab, setActiveTab] = useState<'executive' | 'technical' | 'xai' | 'report' | 'eda' | 'export'>('executive');
   const [reportArtifacts, setReportArtifacts] = useState<{
     pdf?: string;
     docx?: string;
     html?: string;
     yaml?: string;
   }>({});
+  const [edaArtifacts, setEdaArtifacts] = useState<{
+    pdf?: string;
+    docx?: string;
+    html?: string;
+    json?: string;
+    yaml?: string;
+  }>({});
+  const [edaSummary, setEdaSummary] = useState<any>(null);
+  const [edaPdfBlobUrl, setEdaPdfBlobUrl] = useState<string | null>(null);
+  const [compareRunId, setCompareRunId] = useState<string>('');
+  const [compareEdaSummary, setCompareEdaSummary] = useState<any>(null);
   const [reportLoading, setReportLoading] = useState<boolean>(false);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
 
@@ -135,6 +146,48 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
     };
   }, [reportArtifacts.pdf, resultsData?.mlflow_run_id]);
 
+  // Fetch EDA PDF and JSON summary from MLflow extras/report/eda.*
+  useEffect(() => {
+    const runId = resultsData?.mlflow_run_id;
+    if (!runId || !edaArtifacts.pdf) {
+      setEdaPdfBlobUrl(null);
+      return;
+    }
+    let isCancelled = false;
+    let createdUrl: string | null = null;
+    fetch(`/mlflow-proxy/get-artifact?path=${encodeURIComponent(edaArtifacts.pdf)}&run_uuid=${encodeURIComponent(runId)}`)
+      .then(res => (res.ok ? res.arrayBuffer() : null))
+      .then(buf => {
+        if (isCancelled || !buf) return;
+        createdUrl = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+        setEdaPdfBlobUrl(createdUrl);
+      })
+      .catch(() => { if (!isCancelled) setEdaPdfBlobUrl(null); });
+    return () => { isCancelled = true; if (createdUrl) URL.revokeObjectURL(createdUrl); };
+  }, [edaArtifacts.pdf, resultsData?.mlflow_run_id]);
+
+  useEffect(() => {
+    const runId = resultsData?.mlflow_run_id;
+    if (!runId || !edaArtifacts.json) { setEdaSummary(null); return; }
+    let isCancelled = false;
+    fetch(`/mlflow-proxy/get-artifact?path=${encodeURIComponent(edaArtifacts.json)}&run_uuid=${encodeURIComponent(runId)}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => { if (!isCancelled && data) setEdaSummary(data); })
+      .catch(() => {});
+    return () => { isCancelled = true; };
+  }, [edaArtifacts.json, resultsData?.mlflow_run_id]);
+
+  useEffect(() => {
+    const targetRun = compareRunId.trim();
+    if (!targetRun) { setCompareEdaSummary(null); return; }
+    let isCancelled = false;
+    fetch(`/mlflow-proxy/get-artifact?path=${encodeURIComponent('extras/report/eda.json')}&run_uuid=${encodeURIComponent(targetRun)}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => { if (!isCancelled) setCompareEdaSummary(data); })
+      .catch(() => { if (!isCancelled) setCompareEdaSummary(null); });
+    return () => { isCancelled = true; };
+  }, [compareRunId]);
+
   // Discover generated report artifacts (PDF, DOCX, HTML, config_train.yaml) in extras/report
   useEffect(() => {
     const runId = resultsData?.mlflow_run_id;
@@ -151,14 +204,25 @@ export const StudyResultsViewer: React.FC<StudyResultsViewerProps> = ({
       .then(data => {
         if (isCancelled || !data?.files) return;
         const next: { pdf?: string; docx?: string; html?: string; yaml?: string } = {};
+        const nextEda: { pdf?: string; docx?: string; html?: string; json?: string; yaml?: string } = {};
         for (const f of data.files) {
           const p: string = f.path || '';
-          if (p.endsWith('.pdf')) next.pdf = p;
-          else if (p.endsWith('.docx')) next.docx = p;
-          else if (p.endsWith('.html')) next.html = p;
-          else if (p.endsWith('.yaml') || p.endsWith('.yml')) next.yaml = p;
+          const base = p.split('/').pop() || '';
+          if (base.startsWith('eda')) {
+            if (base === 'eda.pdf') nextEda.pdf = p;
+            else if (base === 'eda.docx') nextEda.docx = p;
+            else if (base === 'eda.html') nextEda.html = p;
+            else if (base === 'eda.json') nextEda.json = p;
+            else if (base === 'eda_suggested_config.yaml') nextEda.yaml = p;
+          } else {
+            if (p.endsWith('.pdf')) next.pdf = p;
+            else if (p.endsWith('.docx')) next.docx = p;
+            else if (p.endsWith('.html')) next.html = p;
+            else if (p.endsWith('.yaml') || p.endsWith('.yml')) next.yaml = p;
+          }
         }
         setReportArtifacts(next);
+        setEdaArtifacts(nextEda);
       })
       .catch(() => {})
       .finally(() => {
@@ -285,6 +349,18 @@ Detalles de la Configuración:
           >
             <FileText size={12} />
             Informe (PDF)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('eda')}
+            className={`px-3 py-1 text-xs font-semibold rounded-md transition-all flex items-center gap-1 ${
+              activeTab === 'eda'
+                ? 'bg-white dark:bg-gray-900 text-teal-600 dark:text-teal-400 shadow-sm'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+            }`}
+          >
+            <BarChart2 size={12} />
+            EDA Dataset (PDF)
           </button>
           <button
             type="button"
@@ -486,6 +562,89 @@ Detalles de la Configuración:
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Se genera automáticamente al finalizar el análisis post-entrenamiento en los estudios nuevos.
               </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CORPORATE EDA TAB (eda.pdf + eda.docx + eda.html + eda.json + eda_suggested_config.yaml) */}
+      {activeTab === 'eda' && (
+        <div className="space-y-4 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+            <div>
+              <h4 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <BarChart2 size={16} className="text-teal-500" />
+                EDA Corporativo del Dataset ({edaSummary?.dataset_name || studyName})
+              </h4>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Auditoría pre-entrenamiento en <code>extras/report/eda.*</code> dentro de MLflow.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {edaArtifacts.pdf && resultsData?.mlflow_run_id && (
+                <a href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(edaArtifacts.pdf)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`} download="eda.pdf" className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5">
+                  <Download size={13} /> EDA PDF
+                </a>
+              )}
+              {edaArtifacts.docx && resultsData?.mlflow_run_id && (
+                <a href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(edaArtifacts.docx)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`} download="eda.docx" className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5">
+                  <Download size={13} /> Word (.docx)
+                </a>
+              )}
+              {edaArtifacts.html && resultsData?.mlflow_run_id && (
+                <a href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(edaArtifacts.html)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5">
+                  <ExternalLink size={13} /> HTML
+                </a>
+              )}
+              {edaArtifacts.yaml && resultsData?.mlflow_run_id && (
+                <a href={`/mlflow-proxy/get-artifact?path=${encodeURIComponent(edaArtifacts.yaml)}&run_uuid=${encodeURIComponent(resultsData.mlflow_run_id)}`} download="eda_suggested_config.yaml" className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5">
+                  <Code size={13} /> eda_suggested_config.yaml
+                </a>
+              )}
+            </div>
+          </div>
+          {edaSummary && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                  <div className="text-[11px] text-gray-500">Dictamen</div>
+                  <div className="text-sm font-bold text-gray-900 dark:text-white">{edaSummary?.readiness?.verdict || 'N/A'}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                  <div className="text-[11px] text-gray-500">Imágenes / Clases</div>
+                  <div className="text-sm font-bold text-gray-900 dark:text-white">{edaSummary?.total_images ?? 0} / {(edaSummary?.class_names || []).length}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                  <div className="text-[11px] text-gray-500">Fugas (SHA-1 / pHash)</div>
+                  <div className="text-sm font-bold text-gray-900 dark:text-white">{edaSummary?.data_quality?.cross_split_leak_count ?? 0} / {edaSummary?.data_quality?.near_duplicate_leak_count ?? 0}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                  <div className="text-[11px] text-gray-500">Domain Shift (Train-Val)</div>
+                  <div className="text-sm font-bold text-gray-900 dark:text-white">{edaSummary?.visual_summary?.domain_shift?.status || 'N/A'}</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs">
+                <span className="font-semibold text-gray-700 dark:text-gray-200">Comparar Delta vs Run ID:</span>
+                <input
+                  type="text"
+                  value={compareRunId}
+                  onChange={e => setCompareRunId(e.target.value)}
+                  placeholder="Pegar MLflow run_id..."
+                  className="px-2.5 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                />
+                {compareEdaSummary && (
+                  <span className="text-teal-600 dark:text-teal-400 font-mono">
+                    Delta Imgs: {(edaSummary?.total_images ?? 0) - (compareEdaSummary?.total_images ?? 0)} | Delta Fugas: {(edaSummary?.data_quality?.cross_split_leak_count ?? 0) - (compareEdaSummary?.data_quality?.cross_split_leak_count ?? 0)}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          {edaPdfBlobUrl ? (
+            <iframe src={edaPdfBlobUrl} title={`EDA PDF - ${studyName}`} className="w-full h-[780px] rounded-xl border border-gray-200 dark:border-gray-700 bg-white" />
+          ) : (
+            <div className="p-8 text-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
+              EDA PDF aún no disponible en <code>extras/report/eda.pdf</code>.
             </div>
           )}
         </div>
